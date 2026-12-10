@@ -1,0 +1,77 @@
+-- Do I Get Scammed? : traductions anglaises (Alerts, RateMe, Options). Clé = texte français.
+-- (Les raisons de « Besoin suspect » sont dans enUS_Core.lua, avec D:SuspectReasons.)
+local _, ns = ...
+local E = ns.L_EN
+
+-- Options.lua (commandes)
+E["/digs : ouvrir/fermer la fenêtre"] = "/digs: open/close the window"
+E["/digs test : faux jet de dés pour essayer"] = "/digs test: fake loot roll to try it out"
+E["/digs alerte : alerte « Besoin suspect » d'essai (toast + son)"] = "/digs alert: test \"suspicious Need\" alert (toast + sound)"
+E["/digs options : panneau d'options"] = "/digs options: options panel"
+E["/digs jeu : remettre ou cacher la fenêtre de jet du jeu"] = "/digs game: bring back or hide the game's roll window"
+E["/digs lang auto|fr|en  -  /digs scale 0.6-1.5  -  /digs autohide <secondes> (0 = jamais)  -  /digs reset"] = "/digs lang auto|fr|en  -  /digs scale 0.6-1.5  -  /digs autohide <seconds> (0 = never)  -  /digs reset"
+E["/scam fait la même chose que /digs."] = "/scam does the same as /digs."
+E["La fenêtre de jet du jeu est cachée (remplacée par celle-ci)."] = "The game's roll window is hidden (replaced by this one)."
+E["La fenêtre de jet du jeu est de retour."] = "The game's roll window is back."
+E["Langue enregistrée : tape /reload pour l'appliquer."] = "Language saved: type /reload to apply it."
+E["Fermeture automatique : "] = "Auto-close: "
+E["jamais"] = "never"
+E["Panneau d'options introuvable sur ce client."] = "Options panel not found on this client."
+
+-- Options.lua (panneau)
+E["Remplace la fenêtre de jet de dés et montre les choix de tout le groupe."] = "Replaces the loot roll window and shows the whole group's rolls."
+E["Fenêtre de jet"] = "Roll window"
+E["Remplacer la fenêtre de jet du jeu"] = "Replace the game's roll window"
+E["Décoché : la fenêtre du jeu revient (celle-ci reste disponible avec /digs)."] = "Unchecked: the game's window comes back (this one stays available with /digs)."
+E["Échelle : "] = "Scale: "
+E["Fermeture auto après la fin : "] = "Auto-close after the end: "
+E["Langue (après /reload) : "] = "Language (after /reload): "
+E["Automatique (langue du jeu)"] = "Automatic (game language)"
+E["Français"] = "Français"
+E["English"] = "English"
+E["Alerte « Besoin suspect »"] = "\"Suspicious Need\" alert"
+E["Afficher un toast"] = "Show a toast"
+E["Petit message cliquable en haut de l'écran : clic = voir le jet."] = "Small clickable message at the top of the screen: click = show the roll."
+E["Jouer un son discret"] = "Play a subtle sound"
+E["Au plus un son toutes les 2 secondes. Aucun réglage de volume du jeu n'est modifié."] = "At most one sound every 2 seconds. No game volume setting is changed."
+E["Alerter aussi quand j'ai déjà choisi"] = "Alert even when I've already rolled"
+E["Par défaut, l'alerte ne sert qu'à adapter votre choix tant qu'il n'est pas fait."] = "By default the alert is only there to adapt your roll while you haven't made it yet."
+E["Canal du son : "] = "Sound channel: "
+E["Tester l'alerte"] = "Test the alert"
+E["Colonne RateMe (étoiles, tête de mort, clic = Ninja looter)"] = "RateMe column (stars, skull, click = Ninja looter)"
+E["Montre la note RateMe de chaque joueur ; un clic sur l'icône le marque ou le retire des Ninja looters."] = "Shows each player's RateMe rating; clicking the icon flags or unflags them as a Ninja looter."
+E["RateMe n'est pas installé ou pas activé."] = "RateMe is not installed or not enabled."
+
+-- Alerts.lua (canaux du son, passés tels quels à PlaySound)
+E["Général"] = "Master"
+E["Effets sonores"] = "Sound effects"
+E["Musique"] = "Music"
+E["Ambiance"] = "Ambience"
+E["Dialogues"] = "Dialog"
+
+-- Alerts.lua
+E["%s a choisi Besoin sur %s"] = "%s rolled Need on %s"
+E["Clic : voir le jet  -  clic droit : fermer"] = "Click: show the roll  -  right-click: close"
+E["Exemple"] = "Example"
+E["(alerte d'essai)"] = "(test alert)"
+E["Alerte d'essai jouée sur le canal : "] = "Test alert played on channel: "
+
+-- RateMe.lua
+E["%s marqué Ninja looter dans RateMe"] = "%s flagged as Ninja looter in RateMe"
+E["%s retiré des Ninja looters dans RateMe"] = "%s removed from Ninja looters in RateMe"
+
+-- Minimap.lua + options du bouton (v1.1.1, orchestrateur)
+E["Clic gauche : ouvrir/fermer la fenêtre"] = "Left-click: open/close the window"
+E["Clic droit : options"] = "Right-click: options"
+E["Glisser : déplacer le bouton"] = "Drag: move the button"
+E["Bouton sur la minimap"] = "Minimap button"
+E["Clic gauche : ouvrir/fermer la fenêtre. Clic droit : options. Glisser pour le déplacer."] = "Left-click: open/close the window. Right-click: options. Drag to move it."
+E["/digs minimap : afficher ou cacher le bouton de la minimap"] = "/digs minimap: show or hide the minimap button"
+E["Bouton de la minimap affiché."] = "Minimap button shown."
+E["Bouton de la minimap caché (/digs minimap pour le remettre)."] = "Minimap button hidden (/digs minimap to bring it back)."
+
+-- fenêtre redimensionnable (v1.1.2, orchestrateur)
+E["Position par défaut"] = "Default position"
+E["/digs reset : position par défaut de la fenêtre"] = "/digs reset: default window position"
+E["/digs clear : effacer la liste des jets (comme le bouton à côté de la croix)"] = "/digs clear: clear the roll list (like the button next to the close button)"
+E["Liste effacée : %d jet(s) retiré(s), %d en cours gardé(s)."] = "List cleared: %d roll(s) removed, %d in progress kept."

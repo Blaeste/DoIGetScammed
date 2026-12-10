@@ -1,0 +1,337 @@
+-- Do I Get Scammed? : commandes /digs et /scam, panneau d'options du jeu (Codeur 3).
+local ADDON, ns = ...
+local L, D = ns.L, ns.D
+local Print = D.Print
+
+local TITLE = "Do I Get Scammed?"
+local CHANNEL_ORDER = { "Master", "SFX", "Music", "Ambience", "Dialog" }
+local LANG_ORDER = { "auto", "fr", "en" }
+local LANG_LABEL = { auto = "Automatique (langue du jeu)", fr = "Français", en = "English" }
+
+-- appels à la fenêtre / aux alertes, seulement s'ils existent (modules d'autres codeurs)
+local function UIcall(method, ...)
+    local UI = ns.UI
+    if UI and UI[method] then return UI[method](UI, ...) end
+end
+
+local function NextIn(list, cur)
+    for i, v in ipairs(list) do
+        if v == cur then return list[i % #list + 1] end
+    end
+    return list[1]
+end
+
+-- applique un réglage modifié (panneau ou commande)
+local function Apply(key)
+    local s = D.db.settings
+    if key == "replace" then
+        if not s.replace and D.ReleaseBlizzard then D:ReleaseBlizzard() end
+    elseif key == "scale" or key == "point" or key == "autoHide" then
+        UIcall("ApplySettings")
+    elseif key == "minimap" then
+        if ns.Minimap then ns.Minimap:Update() end
+    elseif key == "rateme" then
+        UIcall("ApplySettings")
+        UIcall("Refresh")
+    end
+end
+
+---------------------------------------------------------------------------
+-- Panneau d'options
+---------------------------------------------------------------------------
+local panel = CreateFrame("Frame")
+panel.name = TITLE
+panel:Hide()
+local widgets = {}   -- rafraîchis à chaque ouverture (les commandes peuvent changer les réglages)
+
+local function Label(parent, text, font)
+    local fs = parent:CreateFontString(nil, "ARTWORK", font or "GameFontHighlight")
+    fs:SetJustifyH("LEFT")
+    fs:SetText(text)
+    return fs
+end
+
+local function Header(text, y)
+    local fs = Label(panel, text, "GameFontNormal")
+    fs:SetPoint("TOPLEFT", 16, y)
+    return fs
+end
+
+local function Check(key, text, y, tip)
+    local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    cb:SetSize(26, 26)
+    cb:SetPoint("TOPLEFT", 24, y)
+    cb.label = Label(cb, text)
+    cb.label:SetPoint("LEFT", cb, "RIGHT", 4, 1)
+    cb:SetScript("OnClick", function(self)
+        D.db.settings[key] = self:GetChecked() and true or false
+        Apply(key)
+    end)
+    if tip then
+        cb:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(text, 1, 1, 1)
+            GameTooltip:AddLine(tip, nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    cb.Refresh = function(self) self:SetChecked(D.db.settings[key] and true or false) end
+    widgets[#widgets + 1] = cb
+    return cb
+end
+
+local function Button(parent, text, w)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w or 120, 22)
+    b:SetText(text)
+    return b
+end
+
+-- ligne « libellé : valeur [-] [+] » (pas de curseur : les modèles de curseur changent d'un client à l'autre)
+local function Stepper(text, y, get, step)
+    local row = CreateFrame("Frame", nil, panel)
+    row:SetSize(400, 24)
+    row:SetPoint("TOPLEFT", 28, y)
+    row.label = Label(row, "")
+    row.label:SetPoint("LEFT", 0, 0)
+    row.label:SetWidth(230)
+    local minus = Button(row, "-", 26)
+    minus:SetPoint("LEFT", row.label, "RIGHT", 6, 0)
+    local plus = Button(row, "+", 26)
+    plus:SetPoint("LEFT", minus, "RIGHT", 4, 0)
+    row.Refresh = function(self) self.label:SetText(text .. get()) end
+    minus:SetScript("OnClick", function() step(-1) row:Refresh() end)
+    plus:SetScript("OnClick", function() step(1) row:Refresh() end)
+    widgets[#widgets + 1] = row
+    return row
+end
+
+local function Build()
+    local title = Label(panel, TITLE, "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    local sub = Label(panel, L["Remplace la fenêtre de jet de dés et montre les choix de tout le groupe."],
+        "GameFontHighlightSmall")
+    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+
+    local y = -64
+    Header(L["Fenêtre de jet"], y); y = y - 22
+    Check("replace", L["Remplacer la fenêtre de jet du jeu"], y,
+        L["Décoché : la fenêtre du jeu revient (celle-ci reste disponible avec /digs)."]); y = y - 26
+    Check("minimap", L["Bouton sur la minimap"], y,
+        L["Clic gauche : ouvrir/fermer la fenêtre. Clic droit : options. Glisser pour le déplacer."]); y = y - 30
+
+    Stepper(L["Échelle : "], y,
+        function() return string.format("%.2f", D.db.settings.scale or 1) end,
+        function(dir)
+            local s = D.db.settings
+            s.scale = math.min(1.5, math.max(0.6, math.floor(((s.scale or 1) + dir * 0.05) * 100 + 0.5) / 100))
+            Apply("scale")
+        end); y = y - 28
+
+    Stepper(L["Fermeture auto après la fin : "], y,
+        function()
+            local v = D.db.settings.autoHide or 0
+            return v == 0 and L["jamais"] or (v .. " s")
+        end,
+        function(dir)
+            local s = D.db.settings
+            s.autoHide = math.min(300, math.max(0, (s.autoHide or 0) + dir * 5))
+            Apply("autoHide")
+        end); y = y - 28
+
+    -- langue : bouton qui fait défiler auto / fr / en
+    local langRow = CreateFrame("Frame", nil, panel)
+    langRow:SetSize(400, 24)
+    langRow:SetPoint("TOPLEFT", 28, y)
+    local langLabel = Label(langRow, L["Langue (après /reload) : "])
+    langLabel:SetPoint("LEFT", 0, 0)
+    local langBtn = Button(langRow, "", 200)
+    langBtn:SetPoint("LEFT", langLabel, "RIGHT", 8, 0)
+    langBtn:SetScript("OnClick", function(self)
+        local s = D.db.settings
+        s.lang = NextIn(LANG_ORDER, s.lang)
+        langRow:Refresh()
+        Print(L["Langue enregistrée : tape /reload pour l'appliquer."])
+    end)
+    langRow.Refresh = function() langBtn:SetText(L[LANG_LABEL[D.db.settings.lang] or LANG_LABEL.auto]) end
+    widgets[#widgets + 1] = langRow
+    y = y - 28
+
+    local reset = Button(panel, L["Position par défaut"], 200)
+    reset:SetPoint("TOPLEFT", 28, y)
+    reset:SetScript("OnClick", function()
+        D.db.settings.point, D.db.settings.size = nil, nil
+        Apply("point")
+    end)
+    y = y - 40
+
+    Header(L["Alerte « Besoin suspect »"], y); y = y - 22
+    Check("alertToast", L["Afficher un toast"], y,
+        L["Petit message cliquable en haut de l'écran : clic = voir le jet."]); y = y - 26
+    Check("alertSound", L["Jouer un son discret"], y,
+        L["Au plus un son toutes les 2 secondes. Aucun réglage de volume du jeu n'est modifié."]); y = y - 26
+    Check("alertAfterChoice", L["Alerter aussi quand j'ai déjà choisi"], y,
+        L["Par défaut, l'alerte ne sert qu'à adapter votre choix tant qu'il n'est pas fait."]); y = y - 30
+
+    local chRow = CreateFrame("Frame", nil, panel)
+    chRow:SetSize(500, 24)
+    chRow:SetPoint("TOPLEFT", 28, y)
+    local chLabel = Label(chRow, L["Canal du son : "])
+    chLabel:SetPoint("LEFT", 0, 0)
+    local chBtn = Button(chRow, "", 140)
+    chBtn:SetPoint("LEFT", chLabel, "RIGHT", 8, 0)
+    chBtn:SetScript("OnClick", function()
+        local s = D.db.settings
+        s.soundChannel = NextIn(CHANNEL_ORDER, s.soundChannel)
+        chRow:Refresh()
+    end)
+    local testBtn = Button(chRow, L["Tester l'alerte"], 140)
+    testBtn:SetPoint("LEFT", chBtn, "RIGHT", 8, 0)
+    testBtn:SetScript("OnClick", function()
+        if ns.A and ns.A.Test then ns.A:Test() end
+    end)
+    chRow.Refresh = function()
+        local c = D.db.settings.soundChannel or "SFX"
+        local labels = ns.A and ns.A.CHANNEL_LABEL
+        chBtn:SetText(labels and labels[c] and L[labels[c]] or c)
+    end
+    widgets[#widgets + 1] = chRow
+    y = y - 40
+
+    Header("RateMe", y); y = y - 22
+    local rm = Check("rateme", L["Colonne RateMe (étoiles, tête de mort, clic = Ninja looter)"], y,
+        L["Montre la note RateMe de chaque joueur ; un clic sur l'icône le marque ou le retire des Ninja looters."])
+    y = y - 24
+    local rmNote = Label(panel, "", "GameFontDisableSmall")
+    rmNote:SetPoint("TOPLEFT", 56, y)
+    -- grisée si RateMe est absent (vérifié à chaque ouverture : RateMe a pu être activé entre-temps)
+    local baseRefresh = rm.Refresh
+    rm.Refresh = function(self)
+        baseRefresh(self)
+        local ok = ns.RM and ns.RM.Available and ns.RM:Available()
+        if ok then
+            self:Enable()
+            self.label:SetTextColor(1, 1, 1)
+            rmNote:SetText("")
+        else
+            self:Disable()
+            self.label:SetTextColor(0.5, 0.5, 0.5)
+            rmNote:SetText(L["RateMe n'est pas installé ou pas activé."])
+        end
+    end
+end
+
+-- appelées par certains clients modernes sur les pages d'options d'addon : réglages appliqués tout de suite
+function panel.OnCommit() end
+function panel.OnDefault() end
+function panel.OnRefresh() end
+
+panel:SetScript("OnShow", function(self)
+    if not D.db then return end
+    if not self.built then
+        self.built = true
+        Build()
+    end
+    for _, w in ipairs(widgets) do w:Refresh() end
+end)
+
+-- inscription dans les options du jeu (nouveau système, sinon l'ancien)
+local category
+do
+    local ok = false
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        ok = pcall(function()
+            category = Settings.RegisterCanvasLayoutCategory(panel, TITLE)
+            Settings.RegisterAddOnCategory(category)
+        end)
+    end
+    if not ok and InterfaceOptions_AddCategory then
+        category = nil
+        pcall(InterfaceOptions_AddCategory, panel)
+    end
+end
+
+local function OpenOptions()
+    if category and Settings and Settings.OpenToCategory then
+        local id = (category.GetID and category:GetID()) or category.ID
+        if pcall(Settings.OpenToCategory, id) then return end
+    end
+    if InterfaceOptionsFrame_OpenToCategory then
+        -- appelé deux fois : bug connu de l'ancien panneau au premier appel
+        InterfaceOptionsFrame_OpenToCategory(panel)
+        InterfaceOptionsFrame_OpenToCategory(panel)
+        return
+    end
+    Print(L["Panneau d'options introuvable sur ce client."])
+end
+ns.OpenOptions = OpenOptions
+
+---------------------------------------------------------------------------
+-- Commandes
+---------------------------------------------------------------------------
+local function Help()
+    Print(L["/digs : ouvrir/fermer la fenêtre"])
+    Print(L["/digs test : faux jet de dés pour essayer"])
+    Print(L["/digs alerte : alerte « Besoin suspect » d'essai (toast + son)"])
+    Print(L["/digs options : panneau d'options"])
+    Print(L["/digs jeu : remettre ou cacher la fenêtre de jet du jeu"])
+    Print(L["/digs minimap : afficher ou cacher le bouton de la minimap"])
+    Print(L["/digs lang auto|fr|en  -  /digs scale 0.6-1.5  -  /digs autohide <secondes> (0 = jamais)  -  /digs reset"])
+    Print(L["/digs reset : position par défaut de la fenêtre"])
+    Print(L["/digs clear : effacer la liste des jets (comme le bouton à côté de la croix)"])
+    Print(L["/scam fait la même chose que /digs."])
+end
+
+SLASH_DOIGETSCAMMED1 = "/digs"
+SLASH_DOIGETSCAMMED2 = "/doigetscammed"
+SLASH_DOIGETSCAMMED3 = "/scam"
+SlashCmdList.DOIGETSCAMMED = function(msg)
+    local cmd, arg = strtrim(msg or ""):lower():match("^(%S*)%s*(.-)$")
+    if not D.db then return end
+    local s = D.db.settings
+    if cmd == "" then
+        UIcall("Toggle")
+    elseif cmd == "test" then
+        D:StartTest()
+    elseif cmd == "options" or cmd == "option" or cmd == "config" or cmd == "opt" then
+        OpenOptions()
+    elseif cmd == "alerte" or cmd == "alert" then
+        if ns.A and ns.A.Test then ns.A:Test() end
+    elseif cmd == "jeu" or cmd == "game" or cmd == "blizzard" then
+        s.replace = not s.replace
+        Apply("replace")
+        if s.replace then
+            Print(L["La fenêtre de jet du jeu est cachée (remplacée par celle-ci)."])
+        else
+            Print(L["La fenêtre de jet du jeu est de retour."])
+        end
+    elseif cmd == "minimap" or cmd == "mm" then
+        s.minimap = not s.minimap
+        Apply("minimap")
+        Print(s.minimap and L["Bouton de la minimap affiché."] or L["Bouton de la minimap caché (/digs minimap pour le remettre)."])
+    elseif cmd == "lang" and (arg == "auto" or arg == "fr" or arg == "en") then
+        s.lang = arg
+        Print(L["Langue enregistrée : tape /reload pour l'appliquer."])
+    elseif cmd == "scale" and tonumber(arg) then
+        s.scale = math.min(1.5, math.max(0.6, tonumber(arg)))
+        Apply("scale")
+    elseif cmd == "autohide" and tonumber(arg) then
+        s.autoHide = math.max(0, math.floor(tonumber(arg)))
+        Apply("autoHide")
+        Print(L["Fermeture automatique : "] .. (s.autoHide == 0 and L["jamais"] or (s.autoHide .. " s")))
+    elseif cmd == "clear" or cmd == "effacer" then
+        local removed, kept = 0, 0
+        if ns.UI and ns.UI.ClearList then removed, kept = ns.UI:ClearList() end
+        Print(string.format(L["Liste effacée : %d jet(s) retiré(s), %d en cours gardé(s)."], removed or 0, kept or 0))
+    elseif cmd == "reset" then
+        s.point, s.size = nil, nil
+        Apply("point")
+    else
+        Help()
+    end
+end
+
+function DoIGetScammed_OnCompartmentClick()
+    UIcall("Toggle")
+end
