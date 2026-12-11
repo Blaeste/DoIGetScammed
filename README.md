@@ -6,6 +6,8 @@
 
 <p align="center"><b>Is that Need legit?</b> A World of Warcraft addon that replaces the group loot roll window and shows your whole group for every item, so you can catch loot scammers before you roll.</p>
 
+<p align="center"><a href="https://www.curseforge.com/wow/addons/do-i-get-scammed">Download on CurseForge</a></p>
+
 <p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.1.8</p>
 
 ---
