@@ -6,7 +6,7 @@
 
 <p align="center"><b>Is that Need legit?</b> A World of Warcraft addon that replaces the group loot roll window and shows your whole group for every item, so you can catch loot scammers before you roll.</p>
 
-<p align="center"><a href="https://www.curseforge.com/wow/addons/do-i-get-scammed">Download on CurseForge</a></p>
+<p align="center"><a href="https://www.curseforge.com/wow/addons/do-i-get-scammed-loot-roll-tracker">Download on CurseForge</a></p>
 
 <p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.1.8</p>
 
@@ -23,7 +23,7 @@
 - **Suspicious Need alert**: Need on a crafting material, a recipe, an item their class can't use, or while their current gear is already better. Orange row, warning icon, clickable toast, subtle sound and a flashing item tab, all configurable.
 - **Item tabs** (up to 10): finished rolls greyed out, your own choice badged; a **Clear** button removes finished rolls.
 - **Auto open / auto close** (15 s after the last roll by default, configurable).
-- **Optional [RateMe](https://www.curseforge.com/wow/addons/rateme) column**: stars or skull for each player, and one click flags a Ninja looter in your RateMe logbook.
+- **Optional [RateMe](https://www.curseforge.com/wow/addons/rateme-blacklist-player-notes) column**: stars or skull for each player, and one click flags a Ninja looter in your RateMe logbook.
 - Minimap button, addon compartment entry, options panel, scale, test mode.
 
 ## Installation
