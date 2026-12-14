@@ -2,7 +2,7 @@
 ## Title: Do I Get Scammed?
 ## Notes: Replaces the loot roll window: shows each group member's class, current gear in that slot and their roll.
 ## Notes-frFR: Remplace la fenêtre de jet de dés : classe, équipement actuel dans l'emplacement et choix de chaque membre du groupe.
-## Version: 1.1.9
+## Version: 1.2.0
 ## SavedVariables: DoIGetScammedDB
 ## IconTexture: Interface\AddOns\DoIGetScammed\Logo
 ## AddonCompartmentFunc: DoIGetScammed_OnCompartmentClick
@@ -12,6 +12,7 @@ Locales\enUS_Core.lua
 Locales\enUS_UI.lua
 Locales\enUS_Extras.lua
 Core.lua
+Theme.lua
 Gear.lua
 RateMe.lua
 Alerts.lua

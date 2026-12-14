@@ -10,11 +10,11 @@ D.MAX_HISTORY = 10
 -- textes français (clés de ns.L), traduits à l'affichage
 D.CHOICE_LABEL = { [0] = "Passer", [1] = "Besoin", [2] = "Cupidité", [3] = "Désenchantement" }
 
--- réglages (figés par SPEC.md v1.1) ; point = position de la fenêtre (nil = centre)
+-- réglages (figés par SPEC.md v1.1) ; point = position de la fenêtre (nil = à gauche de l'écran)
 local DEFAULTS = {
     replace = true, lang = "auto", autoHide = 15, scale = 1,
     alertToast = true, alertSound = true, alertAfterChoice = false, soundChannel = "SFX",
-    rateme = true, minimap = true,   -- minimapAngle = position du bouton (nil = 220°)
+    rateme = true, minimap = true, animations = true,   -- minimapAngle = position du bouton (nil = 220°)
 }
 D.DEFAULTS = DEFAULTS
 

@@ -3,17 +3,20 @@ local ADDON, ns = ...
 local L, D, G = ns.L, ns.D, ns.G
 local UI = {}
 ns.UI = UI
-ns.LOGO = "Interface\\AddOns\\DoIGetScammed\\Logo"   -- logo carré (fenêtre, options, infobulle de la minimap)
+local Kit = ns.Kit       -- v1.2.0 : habillage du jeu (Theme.lua)
+local C = Kit.C
 
-local W, H, ROW_H, MAX_TABS = 410, 350, 18, 10     -- v1.1.4 : tout réduit d'environ 20 %
+local W, ROW_H, MAX_TABS = 410, 18, 10
+local FULL_H = 350       -- hauteur d'avant la 1.2.0 : sert à relire une position enregistrée par une ancienne version
+local MIN_ROWS, MAX_ROWS = 5, 11   -- la fenêtre a la hauteur du groupe, puis la liste défile
 local RM_W = 32          -- largeur ajoutée par la colonne RateMe (fenêtre 410 -> 442 px)
-local BG_ALPHA = 0.72     -- v1.1.6 : fond légèrement transparent
--- v1.1.7 : style de MiniMeter (fond plat, bande de titre, boutons plats, une seule police)
+local BG_ALPHA = 0.74    -- fond transparent (bord et texte restent opaques)
+local LIST_ALPHA = 0.30  -- fond de la liste, posé PAR-DESSUS le précédent : les deux se cumulent (environ 0,82)
 local TITLE_H = 20       -- bande de titre
-local BAR_ALPHA = 0.8    -- accents (classe, qualité) : laissent passer un peu le fond
-local CROP = 0.08        -- icônes d'objet : on rogne leur bordure (8 % de chaque côté)
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local FLASH_TIME = 5     -- durée du clignotement d'un onglet (s)
+local HEAD_Y = 104       -- haut de la liste : titre, onglets, objet ; puis 17 px de titres de colonnes
+local PAD, EDGE = 6, 3   -- marge de la fenêtre, épaisseur du bord de la liste
+local TAB, TAB_STEP = 24, 30
+local FLASH_TIME = 5     -- durée du signal d'un onglet (s)
 local SKULL_TEX = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
 local STAR_TEX = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
 local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
@@ -31,25 +34,9 @@ local CHOICE_TEX = {}
 for _, b in ipairs(BUTTONS) do CHOICE_TEX[b.choice] = b.tex .. "-Up" end
 -- tri : Besoin, Cupidité, Désench., Passer, en attente
 local RANK = { [1] = 1, [2] = 2, [3] = 3, [0] = 4 }
--- onglets qui clignotent : [roll] = fin du clignotement (GetTime) ; clés faibles, les vieux jets disparaissent seuls
+-- onglets signalés : [roll] = fin du signal (GetTime) ; clés faibles, les vieux jets disparaissent seuls
 local flashUntil = setmetatable({}, { __mode = "k" })
-
----------------------------------------------------------------------------
--- Polices : une seule (Arial Narrow 11, blanc, ombre noire), plus des variantes de la même famille
--- pour la hiérarchie. Aussi utilisées par Alerts.lua (toasts) par leur nom.
----------------------------------------------------------------------------
-local function MakeFont(name, size, r, g, b)
-    local fo = CreateFont(name)
-    fo:SetFont("Fonts\\ARIALN.TTF", size, "")
-    fo:SetTextColor(r or 1, g or 1, b or 1)
-    fo:SetShadowOffset(1, -1)
-    fo:SetShadowColor(0, 0, 0, 1)
-    return fo
-end
-local FONT = MakeFont("DoIGetScammedFont", 11)                     -- texte courant
-MakeFont("DoIGetScammedFontLarge", 13)                             -- nom de l'objet en jeu
-MakeFont("DoIGetScammedFontSmall", 10)                             -- infos secondaires
-local FONT_DIM = MakeFont("DoIGetScammedFontDim", 10, 0.6, 0.6, 0.62)   -- titres de colonnes, boutons grisés
+local seen = setmetatable({}, { __mode = "k" })   -- choix déjà montrés (pour ne les faire apparaître qu'une fois)
 
 ---------------------------------------------------------------------------
 -- Petits outils
@@ -61,9 +48,8 @@ local function ClassColor(class)
 end
 
 local function QualityHex(q)
-    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
-    if c then return string.format("%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
-    return "ffffff"
+    local r, g, b = Kit.Quality(q)
+    return string.format("%02x%02x%02x", r * 255, g * 255, b * 255)
 end
 
 local function Ago(t)
@@ -86,13 +72,17 @@ local function ShowTip(owner, fill)
     GameTooltip:Show()
 end
 
--- bouton-icône avec infobulle (lien d'objet ou texte) ; crop = rogner la bordure des icônes d'objet
-local function IconButton(parent, size, crop)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(size, size)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
-    if crop then b.icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) end
+-- bouton-icône avec infobulle (lien d'objet ou texte) ; item = icône d'objet avec le bord du jeu (b:SetItem)
+local function IconButton(parent, size, item, small)
+    local b
+    if item then
+        b = Kit.Icon(parent, size, small)
+    else
+        b = CreateFrame("Button", nil, parent)
+        b:SetSize(size, size)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints()
+    end
     b:SetScript("OnEnter", function(s)
         if s.link then
             ShowTip(s, function(t) t:SetHyperlink(s.link) end)
@@ -104,32 +94,12 @@ local function IconButton(parent, size, crop)
     return b
 end
 
--- cadre d'un onglet à la couleur de qualité de l'objet (accent plat, alpha 0.8)
-local function QualityBorder(b, r)
-    local c = ITEM_QUALITY_COLORS and r and ITEM_QUALITY_COLORS[r.quality]
-    if c then b.border:SetColorTexture(c.r, c.g, c.b, BAR_ALPHA) else b.border:SetColorTexture(0.14, 0.14, 0.16, 1) end
-end
-
--- petit bouton plat : carré sombre + texte, survol blanc 0.15 (comme MiniMeter)
-local function FlatButton(parent, text, width, height)
-    local b = CreateFrame("Button", nil, parent)
-    -- largeur absente (bouton texte) : provisoire, ajustée au texte plus bas. SetSize(nil, …) plante.
-    b:SetSize(width or 40, height or 14)
-    local back = b:CreateTexture(nil, "BACKGROUND")
-    back:SetAllPoints()
-    back:SetColorTexture(0.14, 0.14, 0.16, 1)
-    b.back = back
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.15)
-    if text then
-        b:SetNormalFontObject(FONT)
-        b:SetDisabledFontObject(FONT_DIM)
-        b:SetText(text)
-        local fs = b:GetFontString()
-        if fs and not width then b:SetWidth(math.ceil(fs:GetStringWidth()) + 10) end
-    end
-    return b
+-- lueur blanche de survol, en fondu ; à appeler après les SetScript du bouton
+local function HoverLight(b)
+    local hl = b:CreateTexture(nil, "OVERLAY")
+    hl:SetAllPoints(b.icon)
+    hl:SetColorTexture(1, 1, 1, 0.18)
+    Kit.Glow(b, hl)
 end
 
 -- raisons « Besoin suspect », calculées par Core (D:SuspectReasons), traduites ici
@@ -212,7 +182,7 @@ BuildFrame = function(self)
     local f = CreateFrame("Frame", nil, UIParent)
     _G.DoIGetScammedFrame = f
     self.frame = f
-    f:SetSize(W, H)
+    f:SetSize(W, FULL_H)
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
@@ -223,76 +193,69 @@ BuildFrame = function(self)
         UI.dragging = "move"
     end)
     f:SetScript("OnDragStop", function() UI:EndDrag() end)
-    -- fond sombre à moitié transparent + bande de titre plus foncée (style MiniMeter)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.03, 0.03, 0.04, BG_ALPHA)
-    local titleBar = f:CreateTexture(nil, "BORDER")
-    titleBar:SetPoint("TOPLEFT")
-    titleBar:SetPoint("TOPRIGHT")
-    titleBar:SetHeight(TITLE_H)
-    titleBar:SetColorTexture(0.08, 0.08, 0.09, 1)
+    -- pierre sombre du jeu, un peu transparente, bord gris fin ; bande de titre à peine plus foncée
+    Kit.Surface(f, BG_ALPHA, 0.6)
+    local titleBar = f:CreateTexture(nil, "BACKGROUND", nil, -6)
+    titleBar:SetPoint("TOPLEFT", 3, -3)
+    titleBar:SetPoint("TOPRIGHT", -3, -3)
+    titleBar:SetHeight(TITLE_H - 3)
+    titleBar:SetColorTexture(0, 0, 0, 0.35)
     f:Hide()
 
-    -- boutons plats à droite de la bande : « x » (fermer) et « Vider » (efface la liste), 2 px d'écart
-    local close = FlatButton(f, "x", 16)
-    close:SetPoint("RIGHT", f, "TOPRIGHT", -3, -TITLE_H / 2)
+    -- à droite de la bande : croix rouge du jeu et « Vider » (efface les jets terminés, comme /digs clear)
+    local close = Kit.Close(f, 16)
+    close:SetPoint("RIGHT", f, "TOPRIGHT", -4, -TITLE_H / 2 - 1)
     close:SetScript("OnClick", function() UI:Close() end)
-    -- bouton Vider : efface la liste des jets terminés (comme /digs clear) ; les jets en cours restent
-    local reset = FlatButton(f, L["Vider"])
-    reset:SetPoint("RIGHT", close, "LEFT", -2, 0)
+    local reset = Kit.Button(f, L["Vider"], nil, 15)
+    reset:SetPoint("RIGHT", close, "LEFT", -3, 0)
     reset:SetScript("OnClick", function() UI:ClearList() end)
-    local title = f:CreateFontString(nil, "OVERLAY", "DoIGetScammedFont")
-    -- logo à gauche du titre : simple texture, elle ne prend pas la souris (le glisser marche aussi dessus)
-    local logo = f:CreateTexture(nil, "ARTWORK")
-    logo:SetTexture(ns.LOGO)
-    logo:SetSize(18, 18)
-    logo:SetPoint("LEFT", f, "TOPLEFT", 4, -TITLE_H / 2)
-    title:SetPoint("LEFT", logo, "RIGHT", 5, 0)
+    -- logo rond dans l'anneau du jeu, à cheval sur le coin ; il ne prend pas la souris (on peut glisser dessus)
+    local logo = Kit.Portrait(f, 32)
+    logo:SetPoint("CENTER", f, "TOPLEFT", 14, -10)
+    local title = Kit.Title(f, 11)
+    title:SetPoint("LEFT", f, "TOPLEFT", 34, -TITLE_H / 2 - 1)
     title:SetPoint("RIGHT", reset, "LEFT", -4, 0)     -- trop long : coupé avec « … » avant les boutons
-    title:SetJustifyH("LEFT")
-    title:SetWordWrap(false)
     title:SetText("Do I Get Scammed?")
-    reset:SetScript("OnEnter", function(s)
+    reset:HookScript("OnEnter", function(s)
         ShowTip(s, function(t)
             t:SetText(L["Effacer la liste des jets"], 1, 1, 1)
             t:AddLine(L["Les jets encore en cours sont gardés."], 0.7, 0.7, 0.7, true)
         end)
     end)
-    reset:SetScript("OnLeave", GameTooltip_Hide)
+    reset:HookScript("OnLeave", GameTooltip_Hide)
 
     -- bandeau des objets
     self.tabs = {}
     for i = 1, MAX_TABS do
-        local b = IconButton(f, 26, true)
-        b:SetPoint("TOPLEFT", 10 + (i - 1) * 30, -26)
-        -- cadre plat de 1 px à la couleur de qualité (rouge quand il clignote)
-        b.border = b:CreateTexture(nil, "BACKGROUND")
-        b.border:SetPoint("TOPLEFT", -1, 1)
-        b.border:SetPoint("BOTTOMRIGHT", 1, -1)
-        b.border:SetColorTexture(0.14, 0.14, 0.16, 1)
-        -- onglet choisi : trait blanc sous l'icône
-        b.sel = b:CreateTexture(nil, "OVERLAY")
-        b.sel:SetPoint("TOPLEFT", b, "BOTTOMLEFT", -1, -2)
-        b.sel:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 1, -2)
-        b.sel:SetHeight(2)
-        b.sel:SetColorTexture(1, 1, 1, 0.9)
+        local b = IconButton(f, TAB, true)
+        b:SetPoint("TOPLEFT", 10 + (i - 1) * TAB_STEP, -27)
+        -- onglet choisi : halo doré du jeu derrière l'icône
+        b.sel = b:CreateTexture(nil, "BACKGROUND")
+        b.sel:SetPoint("TOPLEFT", -9, 3)
+        b.sel:SetPoint("BOTTOMRIGHT", 9, -3)
+        if not Kit.AtlasCrop(b.sel, "options_list_active") then b.sel:SetColorTexture(1, 0.82, 0, 0.3) end
+        -- alerte : cadre orange qui respire (UI:UpdateFlash)
+        b.flash = Kit.Border(b, C.warn, 2, "OVERLAY")
+        b.flash:Hide()
         b.mine = b:CreateTexture(nil, "OVERLAY", nil, 2)
         b.mine:SetSize(13, 13)
         b.mine:SetPoint("BOTTOMRIGHT", 3, -3)
-        local hl = b:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(1, 1, 1, 0.15)
+        HoverLight(b)
         b:SetScript("OnClick", function(s) if s.roll then UI:Select(s.roll) end end)
         self.tabs[i] = b
     end
 
     -- en-tête de l'objet choisi
     local hdr = CreateFrame("Frame", nil, f)
-    hdr:SetPoint("TOPLEFT", 8, -58)
-    hdr:SetPoint("TOPRIGHT", -8, -58)
-    hdr:SetHeight(46)
+    hdr:SetPoint("TOPLEFT", 8, -59)
+    hdr:SetPoint("TOPRIGHT", -8, -59)
+    hdr:SetHeight(42)
     self.header = hdr
+    -- zone de l'objet un peu plus foncée : lisible même quand un nom de PNJ passe derrière
+    local shade = hdr:CreateTexture(nil, "BACKGROUND")
+    shade:SetPoint("TOPLEFT", -4, 3)
+    shade:SetPoint("BOTTOMRIGHT", 4, -1)
+    shade:SetColorTexture(0, 0, 0, 0.32)
     self.itemIcon = IconButton(hdr, 32, true)
     self.itemIcon:SetPoint("TOPLEFT", 2, -2)
     self.itemIcon:SetScript("OnEnter", function(s)
@@ -303,44 +266,31 @@ BuildFrame = function(self)
             elseif r.link then t:SetHyperlink(r.link) end
         end)
     end)
-    self.itemName = hdr:CreateFontString(nil, "OVERLAY", "DoIGetScammedFontLarge")
-    self.itemName:SetPoint("TOPLEFT", 40, -2)
-    self.itemName:SetJustifyH("LEFT")
-    self.itemName:SetWordWrap(false)
-    self.itemInfo = hdr:CreateFontString(nil, "OVERLAY", "DoIGetScammedFontSmall")
-    self.itemInfo:SetPoint("TOPLEFT", 40, -17)
-    self.itemInfo:SetJustifyH("LEFT")
-    self.itemInfo:SetWordWrap(false)
-    local bar = CreateFrame("StatusBar", nil, hdr)
-    bar:SetPoint("TOPLEFT", 40, -31)
-    bar:SetHeight(8)
-    bar:SetStatusBarTexture(WHITE)
-    bar:SetStatusBarColor(1, 0.8, 0.1, BAR_ALPHA)
-    bar:SetMinMaxValues(0, 1)
-    bar.bg = bar:CreateTexture(nil, "BACKGROUND")
-    bar.bg:SetAllPoints()
-    bar.bg:SetColorTexture(1, 1, 1, 0.05)
-    self.bar = bar
+    self.itemName = Kit.Title(hdr, 12)
+    self.itemName:SetPoint("TOPLEFT", 40, -1)
+    self.itemInfo = Kit.Text(hdr, 10, C.mut)
+    self.itemInfo:SetPoint("TOPLEFT", 40, -16)
+    self.bar = Kit.TimerBar(hdr, 9)
+    self.bar:SetPoint("TOPLEFT", 40, -30)
 
     self.buttons = {}
     for i, def in ipairs(BUTTONS) do
-        -- bouton de choix plat : carré sombre, icône du choix au centre, survol blanc 0.15
-        local b = FlatButton(hdr, nil, 26, 26)
-        b:SetPoint("TOPRIGHT", -(4 - i) * 29, 0)
-        b:SetNormalTexture(def.tex .. "-Up")
-        b:SetPushedTexture(def.tex .. "-Down")
-        for _, t in ipairs({ b:GetNormalTexture(), b:GetPushedTexture() }) do
-            t:ClearAllPoints()
-            t:SetPoint("TOPLEFT", 3, -3)
-            t:SetPoint("BOTTOMRIGHT", -3, 3)
-        end
+        -- case sombre du jeu avec l'icône du choix
+        local b = Kit.Button(hdr, nil, 26, 26)
+        b:SetPoint("TOPRIGHT", -(4 - i) * 28, 0)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetTexture(def.tex .. "-Up")
+        b.icon:SetSize(20, 20)
+        b.icon:SetPoint("CENTER")
+        b:SetScript("OnMouseDown", function(s) if s:IsEnabled() then s.icon:SetPoint("CENTER", 1, -1) end end)
+        b:SetScript("OnMouseUp", function(s) s.icon:SetPoint("CENTER", 0, 0) end)
         b.check = b:CreateTexture(nil, "OVERLAY")
         b.check:SetTexture(YES_TEX)
         b.check:SetSize(13, 13)
         b.check:SetPoint("BOTTOMRIGHT", 3, -3)
         b.choice = def.choice
         b:SetScript("OnClick", function(s) D:Roll(UI.selected, s.choice) end)
-        b:SetScript("OnEnter", function(s)
+        b:HookScript("OnEnter", function(s)
             ShowTip(s, function(t)
                 t:SetText(L[D.CHOICE_LABEL[s.choice]], 1, 1, 1)
                 local r = UI.selected
@@ -350,55 +300,79 @@ BuildFrame = function(self)
                 end
             end)
         end)
-        b:SetScript("OnLeave", GameTooltip_Hide)
+        b:HookScript("OnLeave", GameTooltip_Hide)
         self.buttons[i] = b
     end
-    self.status = hdr:CreateFontString(nil, "OVERLAY", "DoIGetScammedFontSmall")
-    self.status:SetPoint("TOPRIGHT", 0, -30)
+    self.status = Kit.Text(hdr, 10)
+    self.status:SetPoint("TOPRIGHT", 0, -29)
     self.status:SetWidth(130)
     self.status:SetJustifyH("RIGHT")
-    self.status:SetWordWrap(false)
 
-    -- titres de colonnes (positionnés par UI:ApplyLayout)
-    local function Col(text)
-        local fs = f:CreateFontString(nil, "OVERLAY", "DoIGetScammedFontDim")
-        fs:SetText(text)
-        return fs
-    end
+    -- titres de colonnes : cases du jeu (positionnées par UI:Relayout)
     self.cols = {
-        player = Col(L["Joueur"]),
-        rateme = Col("RateMe"),
-        equip = Col(L["Équipé (écart)"]),
-        choice = Col(L["Choix"]),
+        player = Kit.HeaderCell(f, L["Joueur"]),
+        rateme = Kit.HeaderCell(f, "RateMe"),
+        equip = Kit.HeaderCell(f, L["Équipé (écart)"]),
+        choice = Kit.HeaderCell(f, L["Choix"]),
     }
 
-    -- liste
-    local scroll = CreateFrame("ScrollFrame", "DoIGetScammedScroll", f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 8, -120)
-    scroll:SetPoint("BOTTOMRIGHT", -28, 18)
+    -- liste : panneau en creux, barre de défilement du jeu seulement s'il y a plus de monde que de place
+    local panel = CreateFrame("Frame", nil, f)
+    panel:SetPoint("TOPLEFT", PAD, -HEAD_Y - 16)
+    panel:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+    Kit.Panel(panel, LIST_ALPHA)
+    local scroll = CreateFrame("ScrollFrame", "DoIGetScammedScroll", panel)
+    scroll:SetPoint("TOPLEFT", EDGE, -EDGE)
+    scroll:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
+    local sb = Kit.ScrollBar(panel, ROW_H)
+    sb:SetPoint("TOPRIGHT", -5, -14)
+    sb:SetPoint("BOTTOMRIGHT", -5, 14)
+    sb:SetMinMaxValues(0, 0)
+    sb:SetValueStep(1)
+    sb:SetValue(0)
+    sb:Hide()
+    sb:SetScript("OnValueChanged", function(_, v) scroll:SetVerticalScroll(v) end)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(_, delta)
+        if sb:IsShown() then sb:SetValue(sb:GetValue() - delta * ROW_H * 2) end
+    end)
+    self.scrollBar = sb
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(W - 36, 10)
+    content:SetSize(W - 2 * (PAD + EDGE), 10)
     scroll:SetScrollChild(content)
     self.scroll, self.content, self.rows = scroll, content, {}
 
     -- v1.1.6 : plus de redimensionnement (taille fixe). Fin de déplacement garantie même si la fenêtre se cache :
     -- une fenêtre restée « en glisser » garde la souris et bloque la caméra au clic droit.
     f:HookScript("OnHide", function() UI:EndDrag() end)
+    -- les alertes déjà affichées suivent la fenêtre quand elle s'ouvre ou se ferme
+    local function moveAlerts() if ns.A and ns.A.Layout then ns.A.Layout() end end
+    f:HookScript("OnShow", moveAlerts)
+    f:HookScript("OnHide", moveAlerts)
+    -- écran ou échelle d'interface changés : reposer la fenêtre (à l'image suivante, quand UIParent a sa nouvelle taille)
+    local watch = CreateFrame("Frame")
+    watch:RegisterEvent("UI_SCALE_CHANGED")
+    watch:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    watch:SetScript("OnEvent", function()
+        C_Timer.After(0, function() if UI.frame and not UI.dragging then UI:Place() end end)
+    end)
     -- la mise en page suit la taille ; Relayout ne change jamais la taille de la fenêtre (pas de boucle)
     f:SetScript("OnSizeChanged", function() UI:Relayout() end)
 
-    self.empty = f:CreateFontString(nil, "OVERLAY", "DoIGetScammedFontDim")
-    self.empty:SetPoint("CENTER", 0, 20)
+    self.empty = Kit.Text(panel, 11, C.mut)
+    self.empty:SetPoint("CENTER")
+    self.empty:SetJustifyH("CENTER")
+    self.empty:SetWordWrap(true)
     self.empty:SetText(L["Aucun jet de dés pour l'instant.\n/digs test pour un essai."])
 
     local acc = 0
     f:SetScript("OnUpdate", function(_, elapsed)
         if UI.dragging and not IsMouseButtonDown("LeftButton") then UI:EndDrag() end
+        if UI.flashing then UI:UpdateFlash() end
         acc = acc + elapsed
         if acc < 0.1 then return end
         acc = 0
         UI:UpdateTimer()
-        UI:UpdateFlash()
     end)
 
     self:ApplyLayout(RateMeOn())
@@ -424,8 +398,7 @@ end
 -- place les éléments d'une ligne ; dx = décalage dû à la colonne RateMe (0 ou RM_W)
 local function LayoutRow(r, dx, c)
     local function At(obj, x) obj:ClearAllPoints(); obj:SetPoint("LEFT", x, 0) end
-    At(r.classIcon, 0)
-    At(r.accent, ROW_H - 1)
+    At(r.classIcon, 3)
     At(r.name, 21)
     r.name:SetWidth(c.nameW)
     At(r.rm, c.rm)
@@ -443,13 +416,31 @@ local function LayoutRow(r, dx, c)
     At(r.rollText, c.roll)
 end
 
--- taille fixe : 410 x 350, + la colonne RateMe (v1.1.6 : plus de redimensionnement, l'ancienne taille sauvée est oubliée)
+-- largeur fixe : 410 px, + la colonne RateMe. Hauteur : celle du groupe (5 à 11 lignes), puis la liste défile.
+-- Le bord HAUT ne bouge jamais (la fenêtre est ancrée par son coin en haut à gauche, voir UI:Place).
+local function Height(rows)
+    return HEAD_Y + 16 + 2 * EDGE + PAD + math.max(MIN_ROWS, math.min(MAX_ROWS, rows or 0)) * ROW_H
+end
+
 function UI:ApplySize()
     if not self.frame then return end
-    local dx = self.rmOn and RM_W or 0
+    if self.dragging then self.sizeLater = true return end     -- pas de changement de taille sous la souris : voir EndDrag
     D.db.settings.size = nil
-    self.frame:SetSize(W + dx, H)
+    self.frame:SetSize(W + (self.rmOn and RM_W or 0), Height(self.count))
     self:Relayout()       -- au cas où la taille n'a pas changé (pas d'OnSizeChanged)
+end
+
+-- nombre de joueurs affichés : hauteur de la fenêtre et barre de défilement
+function UI:FitRows(count)
+    local max = math.max(0, count - MAX_ROWS) * ROW_H
+    local sb = self.scrollBar
+    if self.count ~= count then
+        self.count = count
+        sb:SetMinMaxValues(0, max)
+        sb:SetShown(max > 0)
+        if max == 0 or sb:GetValue() > max then sb:SetValue(max == 0 and 0 or max) end
+        self:ApplySize()
+    end
 end
 
 -- place tout selon la largeur actuelle (appelée par OnSizeChanged ; ne touche jamais à la taille)
@@ -457,24 +448,31 @@ function UI:Relayout()
     if not self.frame or not self.content then return end
     local w = self.frame:GetWidth()
     local dx = self.rmOn and RM_W or 0
-    local cw = w - 36
+    local cw = w - 2 * (PAD + EDGE) - (self.scrollBar:IsShown() and 13 or 0)
     self.content:SetWidth(cw)
     self.empty:SetWidth(w - 50)
-    local textW = math.max(100, w - 16 - 40 - 4 * 29 - 8)
+    local textW = math.max(100, w - 16 - 40 - 4 * 28 - 8)
     self.itemName:SetWidth(textW)
     self.itemInfo:SetWidth(textW)
     self.bar:SetWidth(math.max(80, w - 16 - 40 - 140))
     local c = Columns(cw, dx)
     self.colX = c
-    local function Col(fs, x) fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", 8 + x, -108) end
-    Col(self.cols.player, 21)
-    Col(self.cols.rateme, c.rm)
+    -- titres de colonnes : des cases jointives, du bord gauche au bord droit de la liste
+    local x0 = PAD + EDGE
+    local function Col(cell, from, to)
+        cell:ClearAllPoints()
+        cell:SetPoint("TOPLEFT", from, -HEAD_Y)
+        cell:SetWidth(to - from)
+    end
+    local eq, ch = x0 + c.gear1 - 4, x0 + c.warn - 1
+    Col(self.cols.player, PAD, self.rmOn and x0 + c.rm - 4 or eq)
+    Col(self.cols.rateme, x0 + c.rm - 4, eq)
     self.cols.rateme:SetShown(self.rmOn)
-    Col(self.cols.equip, c.gear1)
-    Col(self.cols.choice, c.choice)
+    Col(self.cols.equip, eq, ch)
+    Col(self.cols.choice, ch, w - PAD)
     for _, row in ipairs(self.rows) do LayoutRow(row, dx, c) end
     -- onglets : autant que la largeur en permet (les plus récents)
-    local n = math.max(1, math.min(MAX_TABS, math.floor((w - 16) / 30)))
+    local n = math.max(1, math.min(MAX_TABS, math.floor((w - 16) / TAB_STEP)))
     if n ~= self.maxTabs then
         self.maxTabs = n
         if self.frame:IsShown() and self.tabs then self:UpdateTabs() end
@@ -486,6 +484,7 @@ function UI:ApplyLayout(rmOn)
     if not self.frame then return end
     self.rmOn = rmOn and true or false
     self:ApplySize()
+    if not self.dragging then self:Place() end     -- ancienne position au centre ou à droite : la largeur compte
 end
 
 -- bouton Reset de la fenêtre et /digs clear : repartir d'une liste vide (jets en cours gardés)
@@ -502,65 +501,75 @@ function UI:ApplySettings()
     local s = D.db.settings
     self.frame:SetScale(s.scale or 1)
     self:ApplySize()
-    self.frame:ClearAllPoints()
-    local p = s.point
-    if p then
-        self.frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-    else
-        self.frame:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+    self:Place()
+end
+
+-- Position : toujours ancrée par le coin en haut à gauche, pour que la hauteur suive le groupe sans bouger le haut.
+-- Une position enregistrée avant la 1.2.0 (autre ancrage, fenêtre haute de 350 px) donne le même coin qu'avant.
+local function AnchorTopLeft(f)
+    local l, t = f:GetLeft(), f:GetTop()
+    if not (l and t) then return end
+    local y = t - UIParent:GetHeight() / (f:GetScale() or 1)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", l, y)
+    return l, y
+end
+
+function UI:Place()
+    local f, p = self.frame, D.db.settings.point
+    f:ClearAllPoints()
+    if p and p[1] == "TOPLEFT" and p[2] == "TOPLEFT" then
+        -- déjà le bon coin : ne rien relire, sinon une fenêtre posée tout en bas (repoussée par le bord) remonterait
+        f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", p[3], p[4])
+        f:SetHeight(Height(self.count))
+        return
     end
+    f:SetHeight(FULL_H)
+    if p then
+        f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    else
+        f:SetPoint("LEFT", UIParent, "LEFT", 60, -110)     -- à gauche : jamais au milieu de l'écran
+    end
+    AnchorTopLeft(f)
+    f:SetHeight(Height(self.count))
 end
 
 local function NewRow(parent, dx)
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW_H)
-    r.bg = r:CreateTexture(nil, "BACKGROUND")
-    r.bg:SetAllPoints()
-    -- icône carrée à gauche (aussi haute que la ligne) + trait vertical à la couleur de classe (alpha 0.8)
+    Kit.RowLights(r)
     r.classIcon = r:CreateTexture(nil, "ARTWORK")
-    r.classIcon:SetSize(ROW_H - 1, ROW_H - 1)
-    r.accent = r:CreateTexture(nil, "BORDER")
-    r.accent:SetSize(2, ROW_H - 1)
-    r.name = r:CreateFontString(nil, "OVERLAY", "DoIGetScammedFont")
+    r.classIcon:SetSize(15, 15)
+    r.name = Kit.Text(r, 11)
     r.name:SetWidth(98)
-    r.name:SetJustifyH("LEFT")
-    r.name:SetWordWrap(false)
     -- RateMe : tête de mort / étoile + note ; clic = marquer/retirer Ninja looter
     r.rm = IconButton(r, 13)
-    local rmhl = r.rm:CreateTexture(nil, "HIGHLIGHT")
-    rmhl:SetAllPoints()
-    rmhl:SetColorTexture(1, 1, 1, 0.15)
     r.rm:SetScript("OnEnter", RateMeTip)
     r.rm:SetScript("OnClick", RateMeClick)
-    r.rmText = r:CreateFontString(nil, "OVERLAY", "DoIGetScammedFont")
+    HoverLight(r.rm)
+    r.rmText = Kit.Text(r, 11)
     r.rmText:SetWidth(18)
-    r.rmText:SetJustifyH("LEFT")
-    r.rmText:SetWordWrap(false)
     r.canUse = r:CreateTexture(nil, "ARTWORK")
     r.canUse:SetSize(12, 12)
-    r.gear = { IconButton(r, 15, true), IconButton(r, 15, true) }
-    r.ilvl = r:CreateFontString(nil, "OVERLAY", "DoIGetScammedFont")
+    r.gear = { IconButton(r, 15, true, true), IconButton(r, 15, true, true) }
+    r.ilvl = Kit.Text(r, 11)
     r.ilvl:SetWidth(58)
-    r.ilvl:SetJustifyH("LEFT")
-    r.ilvl:SetWordWrap(false)
-    r.item = r:CreateFontString(nil, "OVERLAY", "DoIGetScammedFont")
+    r.item = Kit.Text(r, 11)
     r.item:SetWidth(114)
-    r.item:SetJustifyH("LEFT")
-    r.item:SetWordWrap(false)
     r.warn = IconButton(r, 13)
     r.warn.icon:SetTexture(WARN_TEX)
     r.choice = r:CreateTexture(nil, "ARTWORK")
     r.choice:SetSize(15, 15)
-    r.rollText = r:CreateFontString(nil, "OVERLAY", "DoIGetScammedFont")
+    r.rollText = Kit.Text(r, 11)
     r.rollText:SetWidth(30)
-    r.rollText:SetJustifyH("LEFT")
-    LayoutRow(r, dx, UI.colX or Columns(W - 36, dx))
+    LayoutRow(r, dx, UI.colX or Columns(W - 2 * (PAD + EDGE), dx))
     r:SetScript("OnEnter", function(s) if s.tipLines then ShowTip(s, function(t)
         for i, line in ipairs(s.tipLines) do
             if i == 1 then t:SetText(line[1], line[2], line[3], line[4]) else t:AddLine(line[1], line[2], line[3], line[4], true) end
         end
     end) end end)
     r:SetScript("OnLeave", GameTooltip_Hide)
+    Kit.Glow(r, r.hover, 0.6)
     return r
 end
 
@@ -585,10 +594,7 @@ function UI:UpdateTabs()
         local r = i <= n and D.rolls[first + i - 1] or nil
         b.roll = r
         if r then
-            b.icon:SetTexture(r.icon)
-            b.icon:SetDesaturated(r.done and true or false)
-            QualityBorder(b, r)
-            b.flashing = nil
+            b:SetItem(r.icon, r.quality, r.done)
             b.sel:SetShown(r == self.selected)
             if r.myChoice ~= nil then
                 b.mine:SetTexture(CHOICE_TEX[r.myChoice])
@@ -605,10 +611,11 @@ function UI:UpdateTabs()
     self:UpdateFlash()
 end
 
--- clignotement rouge des onglets signalés par UI:Flash (appelé toutes les 0,1 s quand la fenêtre est visible)
+-- signal des onglets demandé par UI:Flash : un cadre orange qui respire (fixe si les animations sont coupées)
 function UI:UpdateFlash()
     if not self.frame or not self.frame:IsShown() then return end
     local now = GetTime()
+    self.flashing = false
     for _, b in ipairs(self.tabs) do
         local r = b.roll
         local untilT = r and flashUntil[r]
@@ -617,16 +624,10 @@ function UI:UpdateFlash()
             untilT = nil
         end
         if untilT then
-            if math.floor(now * 4) % 2 == 0 then
-                b.border:SetColorTexture(1, 0.1, 0.1)
-            else
-                QualityBorder(b, r)
-            end
-            b.flashing = true
-        elseif b.flashing then
-            QualityBorder(b, r)
-            b.flashing = nil
+            b.flash:SetAlpha(Kit.AnimOn() and 0.65 + 0.35 * math.cos(now * 4) or 1)
+            self.flashing = true
         end
+        b.flash:SetShown(untilT and true or false)
     end
 end
 
@@ -635,14 +636,14 @@ function UI:UpdateHeader()
     self.header:SetShown(r ~= nil)
     self.empty:SetShown(r == nil)
     if not r then return end
-    self.itemIcon.icon:SetTexture(r.icon)
+    self.itemIcon:SetItem(r.icon, r.quality)
     local name = "|cff" .. QualityHex(r.quality) .. (r.name or "?") .. "|r"
     if (r.count or 1) > 1 then name = name .. " x" .. r.count end
-    if r.test then name = name .. "  |cff888888(" .. L["test"] .. ")|r" end
+    if r.test then name = name .. "  |cffa6a29c(" .. L["test"] .. ")|r" end
     self.itemName:SetText(name)
 
     local info = {}
-    if r.equipLoc and _G[r.equipLoc] then info[#info + 1] = _G[r.equipLoc] end
+    if r.equipLoc and (_G[r.equipLoc] or "") ~= "" then info[#info + 1] = _G[r.equipLoc] end
     local lvl = G.ItemLevel(r.link)
     if lvl then info[#info + 1] = string.format(L["niv. %d"], lvl) end
     if r.bop and ITEM_BIND_ON_PICKUP then info[#info + 1] = ITEM_BIND_ON_PICKUP end
@@ -652,8 +653,7 @@ function UI:UpdateHeader()
     for _, b in ipairs(self.buttons) do
         local ok = not locked and r.can[b.choice]
         b:SetEnabled(ok and true or false)
-        local tex = b:GetNormalTexture()
-        if tex then tex:SetDesaturated(not ok and r.myChoice ~= b.choice) end
+        b.icon:SetDesaturated(not ok and r.myChoice ~= b.choice)
         b:SetAlpha((ok or r.myChoice == b.choice) and 1 or 0.4)
         b.check:SetShown(r.myChoice == b.choice)
     end
@@ -718,6 +718,7 @@ function UI:UpdateList()
     end
     for i = #list + 1, #self.rows do self.rows[i]:Hide() end
     self.content:SetHeight(math.max(10, #list * ROW_H))
+    self:FitRows(#list)
 end
 
 function UI:UpdateRow(row, r, p, dropIlvl, index)
@@ -731,7 +732,6 @@ function UI:UpdateRow(row, r, p, dropIlvl, index)
         row.classIcon:SetColorTexture(0.3, 0.3, 0.3)     -- classe inconnue : carré gris (comme MiniMeter)
     end
     local cr, cg, cb = ClassColor(class)
-    row.accent:SetColorTexture(cr, cg, cb, BAR_ALPHA)
     row.name:SetText(p.name == D.me and (p.name .. " *") or p.name)
     row.name:SetTextColor(cr, cg, cb)
 
@@ -785,12 +785,12 @@ function UI:UpdateRow(row, r, p, dropIlvl, index)
             if not e then
                 known = false
             elseif e.id == 0 then
-                b.icon:SetTexture(EMPTY_TEX); b.link = nil; b.tip = L["Emplacement vide"]; b:Show()
+                b:SetItem(EMPTY_TEX); b.link = nil; b.tip = L["Emplacement vide"]; b:Show()
                 ilvls[#ilvls + 1] = "0"
-                names[#names + 1] = "|cff808080" .. L["vide"] .. "|r"
+                names[#names + 1] = "|cffa6a29c" .. L["vide"] .. "|r"
                 minIlvl = 0
             else
-                b.icon:SetTexture(select(5, G.GetItemInfoInstant(e.id)) or 134400)
+                b:SetItem(select(5, G.GetItemInfoInstant(e.id)) or 134400)
                 b.link, b.tip = e.link or ("item:" .. e.id), nil
                 b:Show()
                 ilvls[#ilvls + 1] = e.ilvl and tostring(e.ilvl) or "?"
@@ -800,8 +800,8 @@ function UI:UpdateRow(row, r, p, dropIlvl, index)
         end
         if not known then
             row.gear[1]:Hide(); row.gear[2]:Hide()
-            row.ilvl:SetText("|cff808080?|r")
-            row.item:SetText("|cff808080" .. L["inconnu"] .. "|r")
+            row.ilvl:SetText("|cffa6a29c?|r")
+            row.item:SetText("|cffa6a29c" .. L["inconnu"] .. "|r")
             tip[#tip + 1] = { L["Équipement inconnu : hors de portée d'inspection et pas d'addon."], 0.6, 0.6, 0.6 }
         else
             local txt = table.concat(ilvls, "/")
@@ -809,7 +809,7 @@ function UI:UpdateRow(row, r, p, dropIlvl, index)
                 local d = dropIlvl - minIlvl
                 if d > 0 then txt = txt .. " |cff40ff40(+" .. d .. ")|r"
                 elseif d < 0 then txt = txt .. " |cffff5050(" .. d .. ")|r"
-                else txt = txt .. " |cff999999(=)|r" end
+                else txt = txt .. " |cffa6a29c(=)|r" end
             end
             row.ilvl:SetText(txt)
             row.item:SetText(table.concat(names, " / "))
@@ -821,7 +821,7 @@ function UI:UpdateRow(row, r, p, dropIlvl, index)
         end
     else
         row.ilvl:SetText("")
-        row.item:SetText("|cff808080—|r")
+        row.item:SetText("|cffa6a29c—|r")
     end
     if entry and entry.addon then tip[#tip + 1] = { L["Utilise aussi l'addon"], 0.6, 0.8, 1 } end
 
@@ -845,32 +845,35 @@ function UI:UpdateRow(row, r, p, dropIlvl, index)
     if p.roll then
         row.rollText:SetText(tostring(p.roll))
     elseif p.choice == nil then
-        row.rollText:SetText(r.done and "|cff808080—|r" or "|cff808080...|r")
+        row.rollText:SetText(r.done and "|cffa6a29c—|r" or "|cffa6a29c...|r")
     else
         row.rollText:SetText("")
     end
 
-    if p.winner then
-        row.bg:SetColorTexture(1, 0.82, 0, 0.25)
-    elseif #reasons > 0 then
-        row.bg:SetColorTexture(1, 0.4, 0, 0.18)
-    else
-        row.bg:SetColorTexture(1, 1, 1, 0.05)     -- fond de ligne léger (style MiniMeter)
+    -- un choix qui vient d'arriver apparaît en fondu (une seule fois par joueur et par jet)
+    if p.choice ~= nil and not seen[p] then
+        seen[p] = true
+        Kit.FadeIn(row, "choice", 0.25, row.choice, row.rollText)
     end
+    row:SetLights(index, p.winner, #reasons > 0)
     row.tipLines = tip
 end
 
 ---------------------------------------------------------------------------
 -- Ouverture / fermeture
 ---------------------------------------------------------------------------
--- termine un déplacement / redimensionnement en cours et sauve taille et position (rien si aucun en cours)
+-- termine un déplacement en cours et sauve la position (rien si aucun en cours)
 function UI:EndDrag()
     local f = self.frame
     if not f or not self.dragging then return end
     self.dragging = nil
     f:StopMovingOrSizing()
-    local p, _, rp, x, y = f:GetPoint()     -- déplacer ou redimensionner peut changer l'ancrage
-    if p then D.db.settings.point = { p, rp, x, y } end
+    local x, y = AnchorTopLeft(f)           -- déplacer change l'ancrage : on revient au coin en haut à gauche
+    if x then D.db.settings.point = { "TOPLEFT", "TOPLEFT", x, y } end
+    if self.sizeLater then
+        self.sizeLater = nil
+        self:ApplySize()
+    end
 end
 
 function UI:Show(auto)
@@ -878,6 +881,7 @@ function UI:Show(auto)
     if not self.frame:IsShown() then
         self.autoOpened = auto and true or false
         self.frame:Show()
+        Kit.FadeIn(self.frame, "show", 0.18, self.frame)
     end
     self:CancelAutoHide()
     self:Refresh()
@@ -900,7 +904,7 @@ function UI:Select(roll)
     self:Show(false)
 end
 
--- l'onglet de ce jet clignote en rouge ~5 s, ou jusqu'à ce qu'on le sélectionne
+-- l'onglet de ce jet est signalé en orange ~5 s, ou jusqu'à ce qu'on le sélectionne
 function UI:Flash(roll)
     if not roll then return end
     if roll == self.selected and self.frame and self.frame:IsShown() then return end

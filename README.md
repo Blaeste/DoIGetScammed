@@ -8,7 +8,7 @@
 
 <p align="center"><a href="https://www.curseforge.com/wow/addons/do-i-get-scammed-loot-roll-tracker">Download on CurseForge</a></p>
 
-<p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.1.9</p>
+<p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.2.0</p>
 
 ---
 
@@ -20,7 +20,7 @@
 - **Your whole group for every item**: class, a check or cross for *"can their class use it?"*, the item they have equipped in that slot (both slots for rings, trinkets and one-hand weapons) and the item-level difference with the drop.
 - **Gear from inspect or from other DIGS users**: group members in range are inspected automatically, and DIGS users share their gear with the group.
 - **Live rolls**: each player's choice, the dice result and the winner (highlighted in gold), sorted Need, Greed, Disenchant, Pass, waiting.
-- **Suspicious Need alert**: Need on a crafting material, a recipe, an item their class can't use, or while their current gear is already better. Orange row, warning icon, clickable toast, subtle sound and a flashing item tab, all configurable.
+- **Suspicious Need alert**: Need on a crafting material, a recipe, an item their class can't use, or while their current gear is already better. Orange row, warning icon, clickable toast, subtle sound and a highlighted item tab, all configurable.
 - **Item tabs** (up to 10): finished rolls greyed out, your own choice badged; a **Clear** button removes finished rolls.
 - **Auto open / auto close** (15 s after the last roll by default, configurable).
 - **Optional [RateMe](https://www.curseforge.com/wow/addons/rateme-blacklist-player-notes) column**: stars or skull for each player, and one click flags a Ninja looter in your RateMe logbook.

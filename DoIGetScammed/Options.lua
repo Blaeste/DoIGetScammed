@@ -1,6 +1,6 @@
 -- Do I Get Scammed? : commandes /digs et /scam, panneau d'options du jeu (Codeur 3).
 local ADDON, ns = ...
-local L, D = ns.L, ns.D
+local L, D, Kit = ns.L, ns.D, ns.Kit
 local Print = D.Print
 
 local TITLE = "Do I Get Scammed?"
@@ -44,25 +44,26 @@ panel.name = TITLE
 panel:Hide()
 local widgets = {}   -- rafraîchis à chaque ouverture (les commandes peuvent changer les réglages)
 
-local function Label(parent, text, font)
-    local fs = parent:CreateFontString(nil, "ARTWORK", font or "GameFontHighlight")
-    fs:SetJustifyH("LEFT")
+local function Label(parent, text, size, color)
+    local fs = Kit.Text(parent, size or 12, color, "ARTWORK")
     fs:SetText(text)
     return fs
 end
 
+-- titre de partie : or du jeu, avec un filet qui s'efface
 local function Header(text, y)
-    local fs = Label(panel, text, "GameFontNormal")
+    local fs = Kit.Title(panel, 12)
+    fs:SetText(text)
     fs:SetPoint("TOPLEFT", 16, y)
+    local rule = Kit.Rule(panel)
+    rule:SetPoint("TOPLEFT", 16, y - 16)
+    rule:SetWidth(420)
     return fs
 end
 
 local function Check(key, text, y, tip)
-    local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-    cb:SetSize(26, 26)
-    cb:SetPoint("TOPLEFT", 24, y)
-    cb.label = Label(cb, text)
-    cb.label:SetPoint("LEFT", cb, "RIGHT", 4, 1)
+    local cb = Kit.Check(panel, text)
+    cb:SetPoint("TOPLEFT", 28, y - 3)
     cb:SetScript("OnClick", function(self)
         D.db.settings[key] = self:GetChecked() and true or false
         Apply(key)
@@ -76,15 +77,15 @@ local function Check(key, text, y, tip)
         end)
         cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
+    Kit.Glow(cb, cb.hover)
     cb.Refresh = function(self) self:SetChecked(D.db.settings[key] and true or false) end
     widgets[#widgets + 1] = cb
     return cb
 end
 
 local function Button(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w or 120, 22)
-    b:SetText(text)
+    local b = Kit.Button(parent, text, w or 120, 20)
+    b.SetText = function(self, t) self:SetLabel(t) end
     return b
 end
 
@@ -108,22 +109,23 @@ local function Stepper(text, y, get, step)
 end
 
 local function Build()
-    local title = Label(panel, TITLE, "GameFontNormalLarge")
-    local logo = panel:CreateTexture(nil, "ARTWORK")
-    logo:SetTexture(ns.LOGO)
-    logo:SetSize(18, 18)
-    logo:SetPoint("TOPLEFT", 16, -15)
-    title:SetPoint("LEFT", logo, "RIGHT", 6, 0)
+    local logo = Kit.Portrait(panel, 38)
+    logo:SetPoint("TOPLEFT", 12, -10)
+    local title = Kit.Title(panel, 14)
+    title:SetText(TITLE)
+    title:SetPoint("TOPLEFT", 58, -14)
     local sub = Label(panel, L["Remplace la fenêtre de jet de dés et montre les choix de tout le groupe."],
-        "GameFontHighlightSmall")
-    sub:SetPoint("TOPLEFT", 16, -38)
+        11, Kit.C.mut)
+    sub:SetPoint("TOPLEFT", 58, -32)
 
     local y = -64
-    Header(L["Fenêtre de jet"], y); y = y - 22
+    Header(L["Fenêtre de jet"], y); y = y - 24
     Check("replace", L["Remplacer la fenêtre de jet du jeu"], y,
         L["Décoché : la fenêtre du jeu revient (celle-ci reste disponible avec /digs)."]); y = y - 26
     Check("minimap", L["Bouton sur la minimap"], y,
-        L["Clic gauche : ouvrir/fermer la fenêtre. Clic droit : options. Glisser pour le déplacer."]); y = y - 30
+        L["Clic gauche : ouvrir/fermer la fenêtre. Clic droit : options. Glisser pour le déplacer."]); y = y - 26
+    Check("animations", L["Animations douces"], y,
+        L["Fondus courts à l'ouverture, au survol et à l'arrivée d'une alerte."]); y = y - 30
 
     Stepper(L["Échelle : "], y,
         function() return string.format("%.2f", D.db.settings.scale or 1) end,
@@ -170,9 +172,9 @@ local function Build()
     end)
     y = y - 40
 
-    Header(L["Alerte « Besoin suspect »"], y); y = y - 22
+    Header(L["Alerte « Besoin suspect »"], y); y = y - 24
     Check("alertToast", L["Afficher un toast"], y,
-        L["Petit message cliquable en haut de l'écran : clic = voir le jet."]); y = y - 26
+        L["Petit message cliquable au-dessus de la fenêtre (en haut de l'écran si elle est fermée) : clic = voir le jet."]); y = y - 26
     Check("alertSound", L["Jouer un son discret"], y,
         L["Au plus un son toutes les 2 secondes. Aucun réglage de volume du jeu n'est modifié."]); y = y - 26
     Check("alertAfterChoice", L["Alerter aussi quand j'ai déjà choisi"], y,
@@ -203,11 +205,11 @@ local function Build()
     widgets[#widgets + 1] = chRow
     y = y - 40
 
-    Header("RateMe", y); y = y - 22
+    Header("RateMe", y); y = y - 24
     local rm = Check("rateme", L["Colonne RateMe (étoiles, tête de mort, clic = Ninja looter)"], y,
         L["Montre la note RateMe de chaque joueur ; un clic sur l'icône le marque ou le retire des Ninja looters."])
     y = y - 24
-    local rmNote = Label(panel, "", "GameFontDisableSmall")
+    local rmNote = Label(panel, "", 10, Kit.C.mut)
     rmNote:SetPoint("TOPLEFT", 56, y)
     -- grisée si RateMe est absent (vérifié à chaque ouverture : RateMe a pu être activé entre-temps)
     local baseRefresh = rm.Refresh

@@ -2,15 +2,16 @@
 -- Quand un AUTRE joueur fait Besoin de façon suspecte sur un jet encore ouvert (et que je n'ai pas encore
 -- choisi, sauf réglage alertAfterChoice) : toast cliquable, son discret, onglet du jet qui clignote.
 local ADDON, ns = ...
-local L, D = ns.L, ns.D
+local L, D, Kit = ns.L, ns.D, ns.Kit
 local A = {}
 ns.A = A
 
-local MAX_TOASTS = 3
+local MAX_TOASTS = 2        -- au-delà, la plus ancienne part en fondu (la ligne orange reste dans la liste)
 local TOAST_TIME = 6        -- secondes d'affichage
 local FADE_TIME = 0.5       -- fondu à la fin
+local SHOW_TIME = 0.2       -- fondu à l'arrivée (si les animations sont permises)
 local SOUND_GAP = 2         -- au plus un son toutes les 2 s
-local TOAST_W, TOAST_H, TOAST_GAP = 340, 46, 4
+local TOAST_W, TOAST_H, TOAST_GAP = 320, 40, 4
 
 -- canaux acceptés par PlaySound -> libellé français (clé de ns.L) ; aussi utilisé par Options.lua
 local CHANNELS = { Master = "Général", SFX = "Effets sonores", Music = "Musique", Ambience = "Ambiance",
@@ -47,31 +48,52 @@ local function ClassHex(class)
     return string.format("ff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255)
 end
 
+-- Les alertes se posent au-dessus de notre fenêtre (là où on regarde déjà), ou au-dessous si la place manque en haut.
+-- Fenêtre fermée : en haut de l'écran, jamais au milieu.
 local function Layout()
+    local win = ns.UI and ns.UI.frame
+    if win and not (win:IsShown() and win:GetTop()) then win = nil end
+    local below = false
+    if win then
+        local need = (MAX_TOASTS + 1) * (TOAST_H + TOAST_GAP) + 12
+        local free = UIParent:GetHeight() - win:GetTop() * win:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        below = free < need
+    end
     for i, t in ipairs(active) do
+        local off = (i - 1) * (TOAST_H + TOAST_GAP)
         t:ClearAllPoints()
-        t:SetPoint("TOP", UIParent, "TOP", 0, -140 - (i - 1) * (TOAST_H + TOAST_GAP))
+        if not win then
+            t:SetPoint("TOP", UIParent, "TOP", 0, -60 - off)
+        elseif below then
+            t:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 0, -6 - off)
+        else
+            t:SetPoint("BOTTOMLEFT", win, "TOPLEFT", 0, 12 + off)
+        end
     end
 end
+
+A.Layout = Layout      -- rappelée par la fenêtre quand elle s'ouvre ou se ferme (UI.lua)
 
 local function Remove(t)
     for i, x in ipairs(active) do
         if x == t then table.remove(active, i) break end
     end
     t:Hide()
-    t.roll = nil
+    t.roll, t.leaving = nil, nil
     pool[#pool + 1] = t
     Layout()
 end
 
 local function OnUpdate(t)
     local now = GetTime()
-    if t:IsMouseOver() then t.expires = math.max(t.expires, now + 1) end   -- pas de disparition sous la souris
+    if not t.leaving and t:IsMouseOver() then t.expires = math.max(t.expires, now + 1) end   -- pas de disparition sous la souris
     local left = t.expires - now
     if left <= 0 then
         Remove(t)
     elseif left < FADE_TIME then
         t:SetAlpha(left / FADE_TIME)
+    elseif Kit.AnimOn() and now - t.born < SHOW_TIME then
+        t:SetAlpha((now - t.born) / SHOW_TIME)
     else
         t:SetAlpha(1)
     end
@@ -94,36 +116,25 @@ local function NewToast()
     t:SetClampedToScreen(true)
     t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
-    local bg = t:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.03, 0.03, 0.04, 0.72)   -- v1.1.7 : fond de MiniMeter
+    -- même pierre sombre que la fenêtre ; un seul accent : le trait orange de l'alerte
+    Kit.Surface(t, 0.80, 0.55)
+    local stripe = t:CreateTexture(nil, "ARTWORK")
+    stripe:SetPoint("TOPLEFT", 3, -3)
+    stripe:SetPoint("BOTTOMLEFT", 3, 3)
+    stripe:SetWidth(2)
+    Kit.Fill(stripe, Kit.C.warn)
 
-    t.stripe = t:CreateTexture(nil, "BORDER")
-    t.stripe:SetPoint("TOPLEFT")
-    t.stripe:SetPoint("BOTTOMLEFT")
-    t.stripe:SetWidth(4)
+    t.icon = Kit.Icon(t, 28)
+    t.icon:SetPoint("LEFT", 10, 0)
+    t.icon:EnableMouse(false)                  -- le clic va au toast entier
 
-    local hl = t:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.15)
-
-    t.icon = t:CreateTexture(nil, "ARTWORK")
-    t.icon:SetSize(36, 36)
-    t.icon:SetPoint("LEFT", 9, 0)
-    t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)   -- rognage de la bordure, comme dans la fenêtre
-
-    t.title = t:CreateFontString(nil, "OVERLAY", "DoIGetScammedFontLarge")
-    t.title:SetPoint("TOPLEFT", t.icon, "TOPRIGHT", 8, -2)
+    t.title = Kit.Text(t, 12)
+    t.title:SetPoint("TOPLEFT", t.icon, "TOPRIGHT", 8, 0)
     t.title:SetPoint("RIGHT", -8, 0)
-    t.title:SetJustifyH("LEFT")
-    t.title:SetWordWrap(false)
 
-    t.reason = t:CreateFontString(nil, "OVERLAY", "DoIGetScammedFont")
-    t.reason:SetPoint("BOTTOMLEFT", t.icon, "BOTTOMRIGHT", 8, 2)
+    t.reason = Kit.Text(t, 10, Kit.C.warn)
+    t.reason:SetPoint("BOTTOMLEFT", t.icon, "BOTTOMRIGHT", 8, 1)
     t.reason:SetPoint("RIGHT", -8, 0)
-    t.reason:SetJustifyH("LEFT")
-    t.reason:SetWordWrap(false)
-    t.reason:SetTextColor(1, 0.55, 0.1)
 
     t:SetScript("OnUpdate", OnUpdate)
     t:SetScript("OnClick", OnClick)
@@ -138,21 +149,34 @@ local function NewToast()
     return t
 end
 
+-- place pour une alerte de plus : la plus ancienne part en fondu (aussitôt si les animations sont coupées) ;
+-- une alerte qui partait déjà s'efface tout de suite, pour ne jamais empiler plus d'un départ
+local function MakeRoom()
+    for i = #active, 1, -1 do
+        if active[i].leaving then Remove(active[i]) end
+    end
+    while #active > MAX_TOASTS do Remove(active[#active]) end
+    local old = #active == MAX_TOASTS and active[#active]
+    if not old then return end
+    if not Kit.AnimOn() then Remove(old) return end
+    old.leaving = true
+    old.expires = math.min(old.expires, GetTime() + FADE_TIME)
+end
+
 -- data = { name, class, link, icon, reasons = {textes traduits}, roll }
 function A:Toast(data)
-    while #active >= MAX_TOASTS do Remove(active[#active]) end
+    MakeRoom()
     local t = NewToast()
     local hex = ClassHex(data.class)
-    t.stripe:SetColorTexture(tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255,
-        tonumber(hex:sub(7, 8), 16) / 255, 1)
-    t.icon:SetTexture(data.icon or 134400)   -- 134400 = point d'interrogation
+    t.icon:SetItem(data.icon or 134400, data.quality)   -- 134400 = point d'interrogation
     t.title:SetText(L["%s a choisi Besoin sur %s"]:format("|c" .. hex .. (data.name or "?") .. "|r",
         data.link or "?"))
     t.reasons = data.reasons
     t.reason:SetText(table.concat(data.reasons or {}, "  -  "))
     t.roll = data.roll
     t.expires = GetTime() + TOAST_TIME
-    t:SetAlpha(1)
+    t.born = GetTime()
+    t:SetAlpha(Kit.AnimOn() and 0 or 1)
     table.insert(active, 1, t)
     Layout()
     t:Show()
@@ -179,7 +203,7 @@ function A:OnChoice(roll, p)
     if s.alertToast then
         self:Toast({
             name = p.name, class = p.class, roll = roll,
-            link = roll.link or roll.name, icon = roll.icon,
+            link = roll.link or roll.name, icon = roll.icon, quality = roll.quality,
             reasons = Translate(keys),
         })
     end
