@@ -194,4 +194,5 @@ ceux encore en cours. La taille/position par défaut reste sur `/digs reset` et 
 ## v1.1.9 — nouveau logo (dé masqué)
 - `Logo.tga` (carré, 64 px) : `## IconTexture` et infobulle du bouton de minimap. `LogoRound.tga` (rond, 64 px) : bouton de
   minimap, 21 px, sans `SetTexCoord`. `b.icon` est gardé : MiniDock y lit la texture et le recadrage.
+- Logo carré 18 px aussi dans la bande de titre de la fenêtre et en tête des options (chemin : `ns.LOGO`, dans `UI.lua`).
 - Un fichier image ajouté n'est vu qu'après un redémarrage complet du jeu (pas `/reload`).

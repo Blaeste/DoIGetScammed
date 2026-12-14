@@ -3,6 +3,7 @@ local ADDON, ns = ...
 local L, D, G = ns.L, ns.D, ns.G
 local UI = {}
 ns.UI = UI
+ns.LOGO = "Interface\\AddOns\\DoIGetScammed\\Logo"   -- logo carré (fenêtre, options, infobulle de la minimap)
 
 local W, H, ROW_H, MAX_TABS = 410, 350, 18, 10     -- v1.1.4 : tout réduit d'environ 20 %
 local RM_W = 32          -- largeur ajoutée par la colonne RateMe (fenêtre 410 -> 442 px)
@@ -242,7 +243,12 @@ BuildFrame = function(self)
     reset:SetPoint("RIGHT", close, "LEFT", -2, 0)
     reset:SetScript("OnClick", function() UI:ClearList() end)
     local title = f:CreateFontString(nil, "OVERLAY", "DoIGetScammedFont")
-    title:SetPoint("LEFT", f, "TOPLEFT", 6, -TITLE_H / 2)
+    -- logo à gauche du titre : simple texture, elle ne prend pas la souris (le glisser marche aussi dessus)
+    local logo = f:CreateTexture(nil, "ARTWORK")
+    logo:SetTexture(ns.LOGO)
+    logo:SetSize(18, 18)
+    logo:SetPoint("LEFT", f, "TOPLEFT", 4, -TITLE_H / 2)
+    title:SetPoint("LEFT", logo, "RIGHT", 5, 0)
     title:SetPoint("RIGHT", reset, "LEFT", -4, 0)     -- trop long : coupé avec « … » avant les boutons
     title:SetJustifyH("LEFT")
     title:SetWordWrap(false)

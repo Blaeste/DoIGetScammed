@@ -109,10 +109,14 @@ end
 
 local function Build()
     local title = Label(panel, TITLE, "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 16, -16)
+    local logo = panel:CreateTexture(nil, "ARTWORK")
+    logo:SetTexture(ns.LOGO)
+    logo:SetSize(18, 18)
+    logo:SetPoint("TOPLEFT", 16, -15)
+    title:SetPoint("LEFT", logo, "RIGHT", 6, 0)
     local sub = Label(panel, L["Remplace la fenêtre de jet de dés et montre les choix de tout le groupe."],
         "GameFontHighlightSmall")
-    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+    sub:SetPoint("TOPLEFT", 16, -38)
 
     local y = -64
     Header(L["Fenêtre de jet"], y); y = y - 22

@@ -5,8 +5,8 @@ local L, D = ns.L, ns.D
 local M = {}
 ns.Minimap = M
 
-local LOGO = "Interface\\AddOns\\DoIGetScammed\\Logo"   -- logo carré (infobulle)
-local LOGO_ROUND = LOGO .. "Round"                        -- LogoRound.tga : version ronde, pour ce bouton
+local LOGO = ns.LOGO                  -- logo carré (infobulle), défini dans UI.lua
+local LOGO_ROUND = LOGO .. "Round"    -- LogoRound.tga : version ronde, pour ce bouton
 
 local function Position(b)
     local angle = math.rad(D.db.settings.minimapAngle or 220)
