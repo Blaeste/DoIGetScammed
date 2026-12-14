@@ -10,8 +10,8 @@ local W, ROW_H, MAX_TABS = 410, 18, 10
 local FULL_H = 350       -- hauteur d'avant la 1.2.0 : sert à relire une position enregistrée par une ancienne version
 local MIN_ROWS, MAX_ROWS = 5, 11   -- la fenêtre a la hauteur du groupe, puis la liste défile
 local RM_W = 32          -- largeur ajoutée par la colonne RateMe (fenêtre 410 -> 442 px)
-local BG_ALPHA = 0.50    -- fond transparent (bord et texte restent opaques)
-local LIST_ALPHA = 0.12  -- fond de la liste, posé PAR-DESSUS le précédent : les deux se cumulent (environ 0,56)
+-- fonds posés PAR-DESSUS la pierre, en part de l'opacité choisie (plafonnés) : liste, bande de titre, zone de l'objet
+local LIST_PART, TITLE_PART, ITEM_PART = 0.24, 0.70, 0.64
 local TITLE_H = 20       -- bande de titre
 local HEAD_Y = 104       -- haut de la liste : titre, onglets, objet ; puis 17 px de titres de colonnes
 local PAD, EDGE = 6, 3   -- marge de la fenêtre, épaisseur du bord de la liste
@@ -194,12 +194,14 @@ BuildFrame = function(self)
     end)
     f:SetScript("OnDragStop", function() UI:EndDrag() end)
     -- pierre sombre du jeu, un peu transparente, bord gris fin ; bande de titre à peine plus foncée
-    Kit.Surface(f, BG_ALPHA, 1)
+    local bg = { stone = Kit.Surface(f, 1, 1) }          -- opacité : UI:ApplyOpacity
+    self.bg = bg
     local titleBar = f:CreateTexture(nil, "BACKGROUND", nil, -6)
     titleBar:SetPoint("TOPLEFT", 3, -3)
     titleBar:SetPoint("TOPRIGHT", -3, -3)
     titleBar:SetHeight(TITLE_H - 3)
-    titleBar:SetColorTexture(0, 0, 0, 0.35)
+    titleBar:SetColorTexture(0, 0, 0, 1)
+    bg.title = titleBar
     f:Hide()
 
     -- à droite de la bande : croix rouge du jeu et « Vider » (efface les jets terminés, comme /digs clear)
@@ -255,7 +257,8 @@ BuildFrame = function(self)
     local shade = hdr:CreateTexture(nil, "BACKGROUND")
     shade:SetPoint("TOPLEFT", -4, 3)
     shade:SetPoint("BOTTOMRIGHT", 4, -1)
-    shade:SetColorTexture(0, 0, 0, 0.32)
+    shade:SetColorTexture(0, 0, 0, 1)
+    self.bg.item = shade
     self.itemIcon = IconButton(hdr, 32, true)
     self.itemIcon:SetPoint("TOPLEFT", 2, -2)
     self.itemIcon:SetScript("OnEnter", function(s)
@@ -320,7 +323,8 @@ BuildFrame = function(self)
     local panel = CreateFrame("Frame", nil, f)
     panel:SetPoint("TOPLEFT", PAD, -HEAD_Y - 16)
     panel:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-    Kit.Panel(panel, LIST_ALPHA)
+    local _, listBg = Kit.Panel(panel)
+    self.bg.list = listBg
     local scroll = CreateFrame("ScrollFrame", "DoIGetScammedScroll", panel)
     scroll:SetPoint("TOPLEFT", EDGE, -EDGE)
     scroll:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
@@ -496,8 +500,19 @@ function UI:ClearList()
     return removed, kept
 end
 
+-- opacité du fond (réglage en %) ; ne touche ni à la place ni à la taille de la fenêtre
+function UI:ApplyOpacity()
+    if not self.frame then return end
+    local o, bg = Kit.Opacity(), self.bg
+    bg.stone:SetVertexColor(1, 1, 1, o)
+    bg.list:SetAlpha(o * LIST_PART)
+    bg.title:SetAlpha(math.min(0.35, o * TITLE_PART))
+    bg.item:SetAlpha(math.min(0.32, o * ITEM_PART))
+end
+
 function UI:ApplySettings()
     if not self.frame then return end
+    self:ApplyOpacity()
     local s = D.db.settings
     self.frame:SetScale(s.scale or 1)
     self:ApplySize()

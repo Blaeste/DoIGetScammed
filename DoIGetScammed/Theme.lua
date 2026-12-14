@@ -275,6 +275,13 @@ end
 ---------------------------------------------------------------------------
 -- Surfaces
 ---------------------------------------------------------------------------
+-- opacité choisie par l'utilisateur, de 0 à 1
+function Kit.Opacity()
+    local s = ns.D and ns.D.db and ns.D.db.settings
+    local v = s and tonumber(s.opacity) or 50
+    return min(100, max(0, v)) / 100
+end
+
 -- pierre sombre du jeu, à l'échelle 1 (jamais étirée), un peu transparente, bord gris fin et filet noir autour
 function Kit.Surface(frame, alpha, tint)
     local t = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -302,10 +309,12 @@ function Kit.Panel(frame, alpha)
     else
         local t = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
         t:SetAllPoints()
-        fill(t, C.well, (alpha or 1) * 0.8)
+        fill(t, C.well, 0.8)
+        t:SetAlpha(alpha or 1)
+        bg = t
     end
     Kit.Inset(frame)
-    return frame
+    return frame, bg
 end
 
 -- case d'en-tête de colonne du jeu, avec son titre

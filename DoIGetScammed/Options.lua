@@ -28,6 +28,9 @@ local function Apply(key)
         if not s.replace and D.ReleaseBlizzard then D:ReleaseBlizzard() end
     elseif key == "scale" or key == "point" or key == "autoHide" then
         UIcall("ApplySettings")
+    elseif key == "opacity" then
+        UIcall("ApplyOpacity")
+        if ns.A and ns.A.ApplyOpacity then ns.A:ApplyOpacity() end
     elseif key == "minimap" then
         if ns.Minimap then ns.Minimap:Update() end
     elseif key == "rateme" then
@@ -108,6 +111,22 @@ local function Stepper(text, y, get, step)
     return row
 end
 
+-- aperçu : régler l'opacité ouvre la fenêtre si elle est fermée ; elle se referme avec les options (sauf jet en cours)
+local preview = false
+local function Preview()
+    local UI = ns.UI
+    if UI and not (UI.frame and UI.frame:IsShown()) then
+        UI:Show(true)
+        preview = true
+    end
+end
+
+local function EndPreview()
+    if not preview then return end
+    preview = false
+    if not D:NextPendingRoll() then UIcall("Close") end
+end
+
 local function Build()
     local logo = Kit.Portrait(panel, 38)
     logo:SetPoint("TOPLEFT", 12, -10)
@@ -133,6 +152,23 @@ local function Build()
             local s = D.db.settings
             s.scale = math.min(1.5, math.max(0.6, math.floor(((s.scale or 1) + dir * 0.05) * 100 + 0.5) / 100))
             Apply("scale")
+        end)
+    -- à droite de l'échelle : une ligne de moins dans le panneau
+    local reset = Button(panel, L["Position par défaut"], 150)
+    reset:SetPoint("TOPLEFT", 336, y - 2)
+    reset:SetScript("OnClick", function()
+        D.db.settings.point, D.db.settings.size = nil, nil
+        Apply("point")
+    end)
+    y = y - 28
+
+    Stepper(L["Opacité du fond : "], y,
+        function() return string.format("%d %%", Kit.Opacity() * 100 + 0.5) end,
+        function(dir)
+            local s = D.db.settings
+            s.opacity = math.min(100, math.max(0, (math.floor(Kit.Opacity() * 10 + 0.5) + dir) * 10))
+            Apply("opacity")
+            Preview()
         end); y = y - 28
 
     Stepper(L["Fermeture auto après la fin : "], y,
@@ -162,14 +198,6 @@ local function Build()
     end)
     langRow.Refresh = function() langBtn:SetText(L[LANG_LABEL[D.db.settings.lang] or LANG_LABEL.auto]) end
     widgets[#widgets + 1] = langRow
-    y = y - 28
-
-    local reset = Button(panel, L["Position par défaut"], 200)
-    reset:SetPoint("TOPLEFT", 28, y)
-    reset:SetScript("OnClick", function()
-        D.db.settings.point, D.db.settings.size = nil, nil
-        Apply("point")
-    end)
     y = y - 40
 
     Header(L["Alerte « Besoin suspect »"], y); y = y - 24
@@ -242,6 +270,8 @@ panel:SetScript("OnShow", function(self)
     for _, w in ipairs(widgets) do w:Refresh() end
 end)
 
+panel:SetScript("OnHide", EndPreview)
+
 -- inscription dans les options du jeu (nouveau système, sinon l'ancien)
 local category
 do
@@ -283,7 +313,7 @@ local function Help()
     Print(L["/digs options : panneau d'options"])
     Print(L["/digs jeu : remettre ou cacher la fenêtre de jet du jeu"])
     Print(L["/digs minimap : afficher ou cacher le bouton de la minimap"])
-    Print(L["/digs lang auto|fr|en  -  /digs scale 0.6-1.5  -  /digs autohide <secondes> (0 = jamais)  -  /digs reset"])
+    Print(L["/digs lang auto|fr|en  -  /digs scale 0.6-1.5  -  /digs opacity 0-100  -  /digs autohide <secondes> (0 = jamais)  -  /digs reset"])
     Print(L["/digs reset : position par défaut de la fenêtre"])
     Print(L["/digs clear : effacer la liste des jets (comme le bouton à côté de la croix)"])
     Print(L["/scam fait la même chose que /digs."])
@@ -322,6 +352,9 @@ SlashCmdList.DOIGETSCAMMED = function(msg)
     elseif cmd == "scale" and tonumber(arg) then
         s.scale = math.min(1.5, math.max(0.6, tonumber(arg)))
         Apply("scale")
+    elseif (cmd == "opacity" or cmd == "opacite") and tonumber(arg) then
+        s.opacity = math.min(100, math.max(0, math.floor(tonumber(arg) + 0.5)))
+        Apply("opacity")
     elseif cmd == "autohide" and tonumber(arg) then
         s.autoHide = math.max(0, math.floor(tonumber(arg)))
         Apply("autoHide")

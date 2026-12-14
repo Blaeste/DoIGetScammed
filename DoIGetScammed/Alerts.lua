@@ -39,6 +39,7 @@ end
 ---------------------------------------------------------------------------
 -- Toasts
 ---------------------------------------------------------------------------
+local stones = {}              -- fond de chaque toast créé (A:ApplyOpacity)
 local active, pool = {}, {}   -- active[1] = le plus récent (en haut)
 
 local function ClassHex(class)
@@ -107,6 +108,14 @@ local function OnClick(t, button)
     if ns.UI and ns.UI.Select then ns.UI:Select(roll) end
 end
 
+-- même opacité que la fenêtre, à peine plus : un toast se lit seul sur le décor
+local function StoneAlpha(o) return o > 0 and math.min(1, o + 0.05) or 0 end
+
+function A:ApplyOpacity()
+    local a = StoneAlpha(Kit.Opacity())
+    for _, t in ipairs(stones) do t:SetVertexColor(1, 1, 1, a) end
+end
+
 local function NewToast()
     local t = table.remove(pool)
     if t then return t end
@@ -117,7 +126,7 @@ local function NewToast()
     t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
     -- même pierre sombre que la fenêtre ; un seul accent : le trait orange de l'alerte
-    Kit.Surface(t, 0.55, 1)
+    stones[#stones + 1] = Kit.Surface(t, StoneAlpha(Kit.Opacity()), 1)
     local stripe = t:CreateTexture(nil, "ARTWORK")
     stripe:SetPoint("TOPLEFT", 3, -3)
     stripe:SetPoint("BOTTOMLEFT", 3, 3)

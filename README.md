@@ -48,6 +48,7 @@
 | `/digs clear` | Clear finished rolls from the list |
 | `/digs reset` | Default window position |
 | `/digs scale 0.6-1.5` | Window scale |
+| `/digs opacity 0-100` | Background opacity, in percent |
 | `/digs autohide <seconds>` | Auto-close delay after the last roll (0 = never) |
 | `/digs lang auto\|fr\|en` | Interface language (after `/reload`) |
 
