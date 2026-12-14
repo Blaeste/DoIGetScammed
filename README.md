@@ -16,7 +16,7 @@
 
 ## Features
 
-- **Replaces the loot roll window** with a compact flat window: Need, Greed, Disenchant and Pass buttons built in. The game's roll frame is hidden and comes back if you close DIGS while a roll is still waiting for you. The Bind on Pickup confirmation is kept.
+- **Replaces the loot roll window** with a compact, discreet window in the game's own style: Need, Greed, Disenchant and Pass buttons built in. The game's roll frame is hidden and comes back if you close DIGS while a roll is still waiting for you. The Bind on Pickup confirmation is kept.
 - **Your whole group for every item**: class, a check or cross for *"can their class use it?"*, the item they have equipped in that slot (both slots for rings, trinkets and one-hand weapons) and the item-level difference with the drop.
 - **Gear from inspect or from other DIGS users**: group members in range are inspected automatically, and DIGS users share their gear with the group.
 - **Live rolls**: each player's choice, the dice result and the winner (highlighted in gold), sorted Need, Greed, Disenchant, Pass, waiting.
@@ -24,7 +24,7 @@
 - **Item tabs** (up to 10): finished rolls greyed out, your own choice badged; a **Clear** button removes finished rolls.
 - **Auto open / auto close** (15 s after the last roll by default, configurable).
 - **Optional [RateMe](https://www.curseforge.com/wow/addons/rateme-blacklist-player-notes) column**: stars or skull for each player, and one click flags a Ninja looter in your RateMe logbook.
-- Minimap button, addon compartment entry, options panel, scale, test mode.
+- Minimap button, addon compartment entry, options panel (gear button), scale, background opacity, test mode.
 
 ## Installation
 
