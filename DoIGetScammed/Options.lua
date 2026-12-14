@@ -112,19 +112,23 @@ local function Stepper(text, y, get, step)
 end
 
 -- aperçu : régler l'opacité ouvre la fenêtre si elle est fermée ; elle se referme avec les options (sauf jet en cours)
-local preview = false
+local preview, hooked = false, false
 local function Preview()
     local UI = ns.UI
     if UI and not (UI.frame and UI.frame:IsShown()) then
         UI:Show(true)
         preview = true
+        if not hooked then                 -- fermée entre-temps (croix, Échap) : ce n'est plus un aperçu
+            hooked = true
+            UI.frame:HookScript("OnHide", function() preview = false end)
+        end
     end
 end
 
 local function EndPreview()
     if not preview then return end
     preview = false
-    if not D:NextPendingRoll() then UIcall("Close") end
+    if not D:AnyOpen() then UIcall("Close") end
 end
 
 local function Build()
@@ -166,7 +170,10 @@ local function Build()
         function() return string.format("%d %%", Kit.Opacity() * 100 + 0.5) end,
         function(dir)
             local s = D.db.settings
-            s.opacity = math.min(100, math.max(0, (math.floor(Kit.Opacity() * 10 + 0.5) + dir) * 10))
+            -- dizaine du dessus ou du dessous, même depuis une valeur comme 55 (/digs opacity)
+            local o = math.floor(Kit.Opacity() * 100 + 0.5) / 10
+            o = dir > 0 and math.floor(o) + 1 or math.ceil(o) - 1
+            s.opacity = math.min(100, math.max(0, o * 10))
             Apply("opacity")
             Preview()
         end); y = y - 28
