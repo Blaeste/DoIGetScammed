@@ -8,7 +8,7 @@
 
 <p align="center"><a href="https://www.curseforge.com/wow/addons/do-i-get-scammed-loot-roll-tracker">Download on CurseForge</a></p>
 
-<p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.1.8</p>
+<p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.1.9</p>
 
 ---
 

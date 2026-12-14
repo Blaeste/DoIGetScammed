@@ -190,3 +190,8 @@ ceux encore en cours. La taille/position par défaut reste sur `/digs reset` et 
 - Lignes : fond blanc 0.05 (gagnant / suspect gardent leurs couleurs), icône de classe carrée 17 px à gauche + trait couleur de classe alpha 0.8 ; icônes d'objet rognées (CROP 0.08). Barre de temps WHITE8X8 alpha 0.8.
 - Toasts : fond 0.03/0.72, polices DIGS, survol 0.15, icône rognée.
 - Inchangé : taille fixe 410×350 (+32), pas de resize, UI.dragging / EndDrag, comportements et L[].
+
+## v1.1.9 — nouveau logo (dé masqué)
+- `Logo.tga` (carré, 64 px) : `## IconTexture` et infobulle du bouton de minimap. `LogoRound.tga` (rond, 64 px) : bouton de
+  minimap, 21 px, sans `SetTexCoord`. `b.icon` est gardé : MiniDock y lit la texture et le recadrage.
+- Un fichier image ajouté n'est vu qu'après un redémarrage complet du jeu (pas `/reload`).

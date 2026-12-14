@@ -5,7 +5,8 @@ local L, D = ns.L, ns.D
 local M = {}
 ns.Minimap = M
 
-local ICON = "Interface\\Icons\\INV_Misc_Dice_01"
+local LOGO = "Interface\\AddOns\\DoIGetScammed\\Logo"   -- logo carré (infobulle)
+local LOGO_ROUND = LOGO .. "Round"                        -- LogoRound.tga : version ronde, pour ce bouton
 
 local function Position(b)
     local angle = math.rad(D.db.settings.minimapAngle or 220)
@@ -25,11 +26,10 @@ function M:Create()
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(ICON)
-    icon:SetSize(20, 20)
-    icon:SetPoint("TOPLEFT", 6, -6)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.icon = icon
+    icon:SetTexture(LOGO_ROUND)     -- image entière, sans recadrage : elle est déjà ronde
+    icon:SetSize(21, 21)
+    icon:SetPoint("TOPLEFT", 6, -5)
+    b.icon = icon                   -- lu par MiniDock
 
     local border = b:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
@@ -58,7 +58,7 @@ function M:Create()
 
     b:SetScript("OnEnter", function(s)
         GameTooltip:SetOwner(s, "ANCHOR_LEFT")
-        GameTooltip:AddLine("|T" .. ICON .. ":16|t Do I Get Scammed?")
+        GameTooltip:AddLine("|T" .. LOGO .. ":16|t Do I Get Scammed?")
         GameTooltip:AddLine(L["Clic gauche : ouvrir/fermer la fenêtre"], 1, 1, 1)
         GameTooltip:AddLine(L["Clic droit : options"], 1, 1, 1)
         GameTooltip:AddLine(L["Glisser : déplacer le bouton"], 0.7, 0.7, 0.7)
