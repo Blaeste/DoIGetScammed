@@ -10,8 +10,8 @@ local W, ROW_H, MAX_TABS = 410, 18, 10
 local FULL_H = 350       -- hauteur d'avant la 1.2.0 : sert à relire une position enregistrée par une ancienne version
 local MIN_ROWS, MAX_ROWS = 5, 11   -- la fenêtre a la hauteur du groupe, puis la liste défile
 local RM_W = 32          -- largeur ajoutée par la colonne RateMe (fenêtre 410 -> 442 px)
-local BG_ALPHA = 0.74    -- fond transparent (bord et texte restent opaques)
-local LIST_ALPHA = 0.30  -- fond de la liste, posé PAR-DESSUS le précédent : les deux se cumulent (environ 0,82)
+local BG_ALPHA = 0.50    -- fond transparent (bord et texte restent opaques)
+local LIST_ALPHA = 0.12  -- fond de la liste, posé PAR-DESSUS le précédent : les deux se cumulent (environ 0,56)
 local TITLE_H = 20       -- bande de titre
 local HEAD_Y = 104       -- haut de la liste : titre, onglets, objet ; puis 17 px de titres de colonnes
 local PAD, EDGE = 6, 3   -- marge de la fenêtre, épaisseur du bord de la liste
@@ -194,7 +194,7 @@ BuildFrame = function(self)
     end)
     f:SetScript("OnDragStop", function() UI:EndDrag() end)
     -- pierre sombre du jeu, un peu transparente, bord gris fin ; bande de titre à peine plus foncée
-    Kit.Surface(f, BG_ALPHA, 0.6)
+    Kit.Surface(f, BG_ALPHA, 1)
     local titleBar = f:CreateTexture(nil, "BACKGROUND", nil, -6)
     titleBar:SetPoint("TOPLEFT", 3, -3)
     titleBar:SetPoint("TOPRIGHT", -3, -3)

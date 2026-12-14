@@ -117,7 +117,7 @@ local function NewToast()
     t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
     -- même pierre sombre que la fenêtre ; un seul accent : le trait orange de l'alerte
-    Kit.Surface(t, 0.80, 0.55)
+    Kit.Surface(t, 0.55, 1)
     local stripe = t:CreateTexture(nil, "ARTWORK")
     stripe:SetPoint("TOPLEFT", 3, -3)
     stripe:SetPoint("BOTTOMLEFT", 3, 3)
