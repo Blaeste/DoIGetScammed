@@ -78,5 +78,7 @@ E["/digs clear : effacer la liste des jets (comme le bouton à côté de la croi
 E["Liste effacée : %d jet(s) retiré(s), %d en cours gardé(s)."] = "List cleared: %d roll(s) removed, %d in progress kept."
 
 -- habillage du jeu (v1.2.0)
+E["Options"] = "Options"
+E["En combat, le jeu bloque les options : elles s'ouvriront à la fin du combat."] = "The game blocks its options in combat: they will open when combat ends."
 E["Animations douces"] = "Soft animations"
 E["Fondus courts à l'ouverture, au survol et à l'arrivée d'une alerte."] = "Short fades when opening, hovering and when an alert arrives."

@@ -295,7 +295,21 @@ do
     end
 end
 
+-- en combat, le jeu bloque l'ouverture de ses options par un addon : elles s'ouvrent à la fin du combat
+local waiter
 local function OpenOptions()
+    if InCombatLockdown and InCombatLockdown() then
+        if not waiter then
+            waiter = CreateFrame("Frame")
+            waiter:SetScript("OnEvent", function(self)
+                self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                ns.OpenOptions()
+            end)
+        end
+        waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+        Print(L["En combat, le jeu bloque les options : elles s'ouvriront à la fin du combat."])
+        return
+    end
     if category and Settings and Settings.OpenToCategory then
         local id = (category.GetID and category:GetID()) or category.ID
         if pcall(Settings.OpenToCategory, id) then return end

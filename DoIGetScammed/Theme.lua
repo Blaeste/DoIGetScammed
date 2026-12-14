@@ -388,6 +388,35 @@ function Kit.Close(parent, size)
     return b
 end
 
+-- engrenage doré du jeu dans son cadre sombre (ouvre les options) ; l'image a une marge vide, rognée ici
+function Kit.Gear(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    local function tex(state, layer)
+        local t = b:CreateTexture(nil, layer)
+        t:SetAllPoints()
+        return crop(t, "common-dropdown-a-button-settings" .. state .. "-shadowless", 0.10, 0.90, 0.03, 0.87) and t or nil
+    end
+    local up = tex("", "ARTWORK")
+    local hl = tex("", "OVERLAY")
+    if not up then
+        up = b:CreateTexture(nil, "ARTWORK")
+        up:SetAllPoints()
+        up:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+        hl = b:CreateTexture(nil, "OVERLAY")
+        hl:SetAllPoints()
+        hl:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+    end
+    hl:SetBlendMode("ADD")
+    Kit.Glow(b, hl, 0.35)
+    -- appui : l'image s'assombrit
+    local function Lit(v) return function() up:SetVertexColor(v, v, v) end end
+    b:SetScript("OnMouseDown", Lit(0.6))
+    b:SetScript("OnMouseUp", Lit(1))
+    b:HookScript("OnHide", Lit(1))
+    return b
+end
+
 local DARK = { atlas = "common-dropdown-c-button", x = { 0.17, 0.83 }, y = { 0.17, 0.83 }, m = 0.17, d = 6 }
 -- bouton sombre du jeu ; text ou icône posée par l'appelant ; largeur absente : ajustée au texte
 function Kit.Button(parent, text, width, height)
