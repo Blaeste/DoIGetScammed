@@ -4,6 +4,8 @@
 
 <h1 align="center">Do I Get Scammed?</h1>
 
+<p align="center"><b>Loot Roll Window &amp; Need/Greed Tracker</b></p>
+
 <p align="center"><b>Is that Need legit?</b> A World of Warcraft addon that replaces the group loot roll window and shows your whole group for every item, so you can catch loot scammers before you roll.</p>
 
 <p align="center"><a href="https://www.curseforge.com/wow/addons/do-i-get-scammed-loot-roll-tracker">Download on CurseForge</a></p>
@@ -12,7 +14,9 @@
 
 ---
 
-![Roll window with gear comparison](gallery/01-gear.png)
+![Live loot rolls with gear comparison](gallery/digs-1-live.png)
+
+*Built-in test mode (`/digs test`): the players in these pictures are made up.*
 
 ## Features
 
@@ -58,10 +62,9 @@ DIGS only communicates with your current group (party, raid or instance) through
 
 ## Screenshots
 
-| | |
-|---|---|
-| ![Live rolls](gallery/02-rolls.png) | ![Suspicious Need alert](gallery/03-alert.png) |
-| ![RateMe column](gallery/04-rateme.png) | ![Options](gallery/05-options.png) |
+| Result and winner | Suspicious Need alert | Options |
+|---|---|---|
+| ![Result: every roll, and who won](gallery/digs-2-results.png) | ![Suspicious Need alert](gallery/digs-3-suspicious.png) | ![Options](gallery/digs-4-options.png) |
 
 ## License
 
