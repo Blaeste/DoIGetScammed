@@ -73,17 +73,39 @@ end
 ---------------------------------------------------------------------------
 -- Noms et groupe
 ---------------------------------------------------------------------------
--- "|Hplayer:Nom-Royaume|h[Nom]|h", "|cff..Nom|r", "Nom-Royaume" -> "Nom"
-function D.Short(name)
+-- Forever : pas de royaume (GetRealmName() vide) et des noms en deux parties « Prénom Nom ».
+-- UnitName(unit) y renvoie « Prénom », « Nom » (le nom de famille à la place du royaume).
+local function FamilyNames()
+    local realm = GetRealmName and clean(GetRealmName())
+    return type(realm) ~= "string" or realm == ""
+end
+D.FamilyNames = FamilyNames
+
+-- forme unique d'un nom de joueur, clé de toutes nos tables :
+--   Forever : "Prénom Nom" (depuis "Prénom", "Nom" de UnitName, "Prénom Nom", "Prénom-Nom", un lien |Hplayer:...)
+--   serveur à royaumes : "Nom" ("Nom-Royaume" et "Nom", "Royaume" perdent le royaume, comme avant)
+function D.Short(name, second)
     name = clean(name)
     if type(name) ~= "string" or name == "" then return nil end
     local linked = name:match("|Hplayer:([^:|]+)")
     if linked then name = linked end
     name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%[%]]", "")
-    name = name:match("^([^%-]+)") or name
-    name = strtrim(name)
+    local family = FamilyNames()
+    local first, rest = name:match("^([^%-]+)%-(.+)$")
+    if first then name = family and (first .. " " .. rest) or first end
+    second = clean(second)
+    if family and type(second) == "string" and not name:find(" ", 1, true) then
+        second = strtrim(second)
+        if second ~= "" then name = name .. " " .. second end
+    end
+    name = strtrim((name:gsub("%s+", " ")))
     if name == "" then return nil end
     return name
+end
+
+-- "Prénom Nom" -> "Prénom" (nil s'il n'y a qu'une partie)
+function D.FirstName(name)
+    return type(name) == "string" and name:match("^(%S+) ") or nil
 end
 
 -- { {name, class, guid, unit}, ... } : moi + groupe ou raid
@@ -91,7 +113,7 @@ function D:Roster()
     local list = {}
     local function add(unit)
         if not UnitExists(unit) then return end
-        local name = D.Short(UnitName(unit))
+        local name = D.Short(UnitName(unit))   -- les deux valeurs de UnitName : prénom et nom de famille
         if not name then return end
         local _, class = UnitClass(unit)
         list[#list + 1] = { name = name, class = clean(class), guid = clean(UnitGUID(unit)), unit = unit }
@@ -746,7 +768,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2)
         D.db = db
         ns.SetLanguage(db.settings.lang)
     elseif event == "PLAYER_LOGIN" then
-        D.me = D.Short(UnitName("player"))
+        D.me = D.Short(UnitName("player"))   -- "Prénom Nom" sur Forever
         D:BuildPatterns()
         D:HookBlizzard()
         ns.G:Init()

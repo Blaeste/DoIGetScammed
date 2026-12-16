@@ -141,6 +141,48 @@ function G:GetEquipped(name, slot)
     return s, e.src, e.t
 end
 
+-- deux entrées du même joueur -> une seule : la plus récente, complétée par l'autre (rien n'est perdu)
+local function MergeEntries(a, b)
+    local new, old = a, b
+    if (b.t or 0) > (a.t or 0) then new, old = b, a end
+    local out = {}
+    for k, v in pairs(old) do out[k] = v end
+    for k, v in pairs(new) do out[k] = v end
+    out.addon = (a.addon or b.addon) or nil
+    out.class = new.class or old.class
+    out.slots = {}
+    for s, v in pairs(old.slots) do out.slots[s] = v end
+    for s, v in pairs(new.slots) do out.slots[s] = v end
+    return out
+end
+
+local function IsEntry(e) return type(e) == "table" and type(e.slots) == "table" end
+
+-- DIGS 1.2.0 et avant gardaient parfois le prénom seul ("Titi") à côté de "Titi Longcanon".
+-- Le prénom seul rejoint "Prénom Nom" s'il n'y a qu'un seul candidat ; sinon on ne devine pas.
+function G:AdoptShort(full)
+    if not D.FamilyNames() then return end
+    local first = D.FirstName(full)
+    local gear = D.db.gear
+    if not first or not IsEntry(gear[first]) or not IsEntry(gear[full]) then return end
+    local prefix = first .. " "
+    for k in pairs(gear) do
+        if k ~= full and type(k) == "string" and k:sub(1, #prefix) == prefix then return end
+    end
+    gear[full] = MergeEntries(gear[full], gear[first])
+    gear[first] = nil
+end
+
+-- au chargement ; un 2e passage ne change rien
+function G:MergeShortNames()
+    if not D.FamilyNames() then return end
+    local fulls = {}
+    for k in pairs(D.db.gear) do
+        if D.FirstName(k) then fulls[#fulls + 1] = k end
+    end
+    for _, k in ipairs(fulls) do self:AdoptShort(k) end
+end
+
 -- lit l'équipement d'une unité inspectée
 local function ReadUnit(unit, name)
     local slots, count = {}, 0
@@ -160,6 +202,7 @@ local function ReadUnit(unit, name)
     local _, class = UnitClass(unit)
     local old = D.db.gear[name]
     D.db.gear[name] = { t = time(), src = "inspect", addon = old and old.addon, class = clean(class), slots = slots }
+    if not old then G:AdoptShort(name) end
     D:Changed()
 end
 
@@ -315,6 +358,7 @@ function G:OnAddonMessage(prefix, msg, sender)
             local _, r = D:UnitFor(name)
             e.class = r and r.class
         end
+        G:AdoptShort(name)
         D:Changed()
     elseif cmd == "R" then
         self:SendMyGear()
@@ -341,6 +385,7 @@ end
 
 function G:Init()
     if RegisterPrefix then RegisterPrefix(PREFIX) end
+    self:MergeShortNames()
     local now = time()
     for name, e in pairs(D.db.gear) do
         if type(e) ~= "table" or type(e.slots) ~= "table" or now - (e.t or 0) > KEEP then

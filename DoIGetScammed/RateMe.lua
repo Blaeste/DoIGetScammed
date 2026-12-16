@@ -39,7 +39,7 @@ local function GuidFromRolls(short)
     end
 end
 
--- "Nom" -> "Nom-Royaume" (clé RateMe). Ordre : unité du groupe, sinon guid (GetPlayerInfoByGUID donne le royaume),
+-- "Nom" -> "Nom-Royaume", "Prénom Nom" -> "Prénom-Nom" (clé RateMe). Ordre : unité du groupe, nom complet, sinon guid (GetPlayerInfoByGUID donne le royaume),
 -- sinon (lecture seulement, strict = false) R:FullName(name) qui suppose MON royaume.
 -- nil pour moi, pour les faux joueurs de /digs test, ou si impossible.
 local function KeyFor(r, name, guid, strict)
@@ -52,6 +52,8 @@ local function KeyFor(r, name, guid, strict)
     local key
     local unit = UnitOf(name)
     if unit then key = call(r, "UnitKey", unit) end
+    -- Forever : "Prénom Nom" est déjà complet, R:FullName en fait "Prénom-Nom" sans rien deviner
+    if not key and D.FirstName(short) then key = call(r, "FullName", short) end
     if not key then
         guid = D.clean(guid) or GuidFromRolls(short)
         if guid and GetPlayerInfoByGUID then
