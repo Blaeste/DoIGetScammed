@@ -66,6 +66,10 @@ DIGS only communicates with your current group (party, raid or instance) through
 |---|---|---|
 | ![Result: every roll, and who won](gallery/digs-2-results.png) | ![Suspicious Need alert](gallery/digs-3-suspicious.png) | ![Options](gallery/digs-4-options.png) |
 
+## More addons from the same author
+
+- [Bag Rat](https://github.com/Blaeste/BagRat): bags, bank and inventory sorting, with quest items marked keep or toss.
+
 ## License
 
 MIT © Blaeste
