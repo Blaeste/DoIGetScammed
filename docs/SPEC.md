@@ -197,7 +197,7 @@ ceux encore en cours. La taille/position par défaut reste sur `/digs reset` et 
 - Logo carré 18 px aussi dans la bande de titre de la fenêtre et en tête des options (chemin : `ns.LOGO`, dans `UI.lua`).
 - Un fichier image ajouté n'est vu qu'après un redémarrage complet du jeu (pas `/reload`).
 
-## Son de début de jet et Besoin inutile (après la 1.2.1)
+## Son de début de jet et Besoin inutile (1.3.0)
 - `rollSound` (activé), `rollSoundKit` = dice | soft | clear | chime | sparkle | bell | deep | loud : sons du jeu, sur le canal `soundChannel`, un seul par seconde (`A:PlayRollSound`, événement `ROLL_START`).
 - `warnNeed` (activé) : si `G.CanIUse` renvoie false (ligne « Classes : » rouge, ou table des classes non contredite par l'infobulle), Besoin est cerclé d'orange et demande un second clic (0,4 à 6 s après le premier). Aucun jet n'est jamais lancé tout seul, aucune popup du jeu.
 - Niveau trop bas ou type d'arme pas encore appris : rien (rouge provisoire).

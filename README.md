@@ -10,7 +10,7 @@
 
 <p align="center"><a href="https://www.curseforge.com/wow/addons/do-i-get-scammed-loot-roll-tracker">Download on CurseForge</a></p>
 
-<p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.2.1</p>
+<p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.3.0</p>
 
 ---
 
@@ -25,6 +25,8 @@
 - **Gear from inspect or from other DIGS users**: group members in range are inspected automatically, and DIGS users share their gear with the group.
 - **Live rolls**: each player's choice, the dice result and the winner (highlighted in gold), sorted Need, Greed, Disenchant, Pass, waiting.
 - **Suspicious Need alert**: Need on a crafting material, a recipe, an item their class can't use, or while their current gear is already better. Orange row, warning icon, clickable toast, subtle sound and a highlighted item tab, all configurable.
+- **Useless Need warning**: Need on an item your own class can't use asks for a second click. DIGS never rolls for you, and you can turn it off.
+- **Roll start sound**: a short sound when a roll starts, with 8 sounds to choose from (or none). One sound only when several items drop together.
 - **Item tabs** (up to 10): finished rolls greyed out, your own choice badged; a **Clear** button removes finished rolls.
 - **Auto open / auto close** (15 s after the last roll by default, configurable).
 - **Optional [RateMe](https://www.curseforge.com/wow/addons/rateme-blacklist-player-notes) column**: stars or skull for each player, and one click flags a Ninja looter in your RateMe logbook.
@@ -45,6 +47,7 @@
 |---|---|
 | `/digs` | Open or close the window |
 | `/digs test` | Fake loot rolls to try it out (20 s, 2 items) |
+| `/digs test need` | Fake roll on an item your class can't use, to try the warning |
 | `/digs alert` | Test "suspicious Need" alert (toast + sound) |
 | `/digs options` | Open the options panel |
 | `/digs game` | Bring back or hide the game's own roll window |
