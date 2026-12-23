@@ -37,6 +37,31 @@ function A:PlaySound(force)
 end
 
 ---------------------------------------------------------------------------
+-- Son au début d'un jet : sons du jeu seulement, sur le même canal que l'alerte
+---------------------------------------------------------------------------
+local ROLL_GAP = 1          -- plusieurs jets d'un coup (boss) : un seul son
+local ROLL_KITS = {
+    dice = { "UI_BONUS_LOOT_ROLL_START", 31579 },
+    soft = { "UI_BNET_TOAST", 18019 },
+    loud = { "READY_CHECK", 8960 },
+}
+A.ROLL_SOUNDS = { "dice", "soft", "loud" }
+A.ROLL_SOUND_LABEL = { dice = "Dés", soft = "Doux", loud = "Fort" }
+local lastRollSound
+
+function A:PlayRollSound(force)
+    local now = GetTime()
+    if not force and lastRollSound and now - lastRollSound < ROLL_GAP then return end
+    lastRollSound = now
+    local kit = ROLL_KITS[D.db.settings.rollSoundKit] or ROLL_KITS.dice
+    pcall(PlaySound, SOUNDKIT and SOUNDKIT[kit[1]] or kit[2], Channel())
+end
+
+function A:OnRollStart()
+    if D.db and D.db.settings.rollSound then self:PlayRollSound() end
+end
+
+---------------------------------------------------------------------------
 -- Toasts
 ---------------------------------------------------------------------------
 local stones = {}              -- fond de chaque toast créé (A:ApplyOpacity)
@@ -248,6 +273,7 @@ f:SetScript("OnEvent", function(self)
     if A.subscribed then return end
     if D.On then
         D:On("CHOICE", function(roll, p) A:OnChoice(roll, p) end)
+        D:On("ROLL_START", function() A:OnRollStart() end)
         A.subscribed = true
     end
 end)

@@ -148,7 +148,25 @@ local function Build()
     Check("minimap", L["Bouton sur la minimap"], y,
         L["Clic gauche : ouvrir/fermer la fenêtre. Clic droit : options. Glisser pour le déplacer."]); y = y - 26
     Check("animations", L["Animations douces"], y,
-        L["Fondus courts à l'ouverture, au survol et à l'arrivée d'une alerte."]); y = y - 30
+        L["Fondus courts à l'ouverture, au survol et à l'arrivée d'une alerte."]); y = y - 26
+    Check("warnNeed", L["Prévenir avant un Besoin inutile"], y,
+        L["Objet que votre classe ne peut pas utiliser : Besoin demande un second clic. Rien n'est jamais choisi à votre place."]); y = y - 26
+    Check("rollSound", L["Son au début d'un jet"], y,
+        L["Un seul son si plusieurs jets démarrent ensemble. Même canal que l'alerte."])
+    -- à droite : choix du son, joué à chaque clic
+    local kitBtn = Button(panel, "", 150)
+    kitBtn:SetPoint("TOPLEFT", 336, y - 2)
+    kitBtn:SetScript("OnClick", function(self)
+        local s = D.db.settings
+        s.rollSoundKit = NextIn(ns.A.ROLL_SOUNDS, s.rollSoundKit)
+        self:Refresh()
+        ns.A:PlayRollSound(true)
+    end)
+    kitBtn.Refresh = function(self)
+        self:SetText(L["Son : "] .. L[ns.A.ROLL_SOUND_LABEL[D.db.settings.rollSoundKit] or ns.A.ROLL_SOUND_LABEL.dice])
+    end
+    widgets[#widgets + 1] = kitBtn
+    y = y - 30
 
     Stepper(L["Échelle : "], y,
         function() return string.format("%.2f", D.db.settings.scale or 1) end,
@@ -330,6 +348,7 @@ ns.OpenOptions = OpenOptions
 local function Help()
     Print(L["/digs : ouvrir/fermer la fenêtre"])
     Print(L["/digs test : faux jet de dés pour essayer"])
+    Print(L["/digs test besoin : essayer l'avertissement « Besoin inutile »"])
     Print(L["/digs alerte : alerte « Besoin suspect » d'essai (toast + son)"])
     Print(L["/digs options : panneau d'options"])
     Print(L["/digs jeu : remettre ou cacher la fenêtre de jet du jeu"])
@@ -349,6 +368,8 @@ SlashCmdList.DOIGETSCAMMED = function(msg)
     local s = D.db.settings
     if cmd == "" then
         UIcall("Toggle")
+    elseif cmd == "test" and (arg == "besoin" or arg == "need") then
+        D:StartNeedTest()
     elseif cmd == "test" then
         D:StartTest()
     elseif cmd == "options" or cmd == "option" or cmd == "config" or cmd == "opt" then

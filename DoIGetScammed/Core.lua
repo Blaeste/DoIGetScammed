@@ -15,6 +15,8 @@ local DEFAULTS = {
     replace = true, lang = "auto", autoHide = 15, scale = 1,
     opacity = 50,                                       -- opacité du fond, en % (textes, icônes et bords restent opaques)
     alertToast = true, alertSound = true, alertAfterChoice = false, soundChannel = "SFX",
+    rollSound = true, rollSoundKit = "dice",             -- son au début d'un jet (Alerts.lua)
+    warnNeed = true,                                    -- Besoin sur un objet inutilisable par ma classe : 2e clic demandé
     rateme = true, minimap = true, animations = true,   -- minimapAngle = position du bouton (nil = 220°)
 }
 D.DEFAULTS = DEFAULTS
@@ -275,9 +277,37 @@ function D:TimeLeft(roll)
     return clean(GetLootRollTimeLeft(roll.id)) or 0
 end
 
+-- Besoin sur un objet que MA classe ne peut pas utiliser (réglage warnNeed) : la fenêtre prévient
+function D:UselessNeed(roll)
+    if not roll or not self.db.settings.warnNeed or not roll.can[self.NEED] then return false end
+    local _, class = UnitClass("player")
+    local ok, usable = pcall(ns.G.CanIUse, clean(class), roll)
+    return ok and usable == false
+end
+
+-- premier clic sur Besoin fait, on attend le second (ASK_TIME secondes)
+local ASK_TIME, ASK_GAP = 6, 0.4
+function D:AskingNeed(roll)
+    return roll.needAsk ~= nil and GetTime() - roll.needAsk < ASK_TIME
+end
+
+-- true = le jet peut partir. Pas de fenêtre de confirmation du jeu : rien à protéger en combat.
+function D:ConfirmNeed(roll)
+    if not self:UselessNeed(roll) then return true end
+    if self:AskingNeed(roll) then
+        return GetTime() - roll.needAsk >= ASK_GAP      -- double-clic nerveux : pas une confirmation
+    end
+    roll.needAsk = GetTime()
+    C_Timer.After(ASK_TIME + 0.1, function() self:Changed() end)   -- la question s'efface
+    self:Changed()
+    return false
+end
+
 -- mon clic sur un bouton
 function D:Roll(roll, choice)
     if not roll or roll.done or roll.myChoice ~= nil or not roll.can[choice] then return end
+    if choice == self.NEED and not self:ConfirmNeed(roll) then return end
+    roll.needAsk = nil
     roll.myChoice = choice
     if not roll.test then
         RollOnLoot(roll.id, choice)   -- objet lié : CONFIRM_LOOT_ROLL arrive ensuite (voir plus bas)
@@ -672,6 +702,24 @@ function D:StartTest()
     C_Timer.After(8, function() choose(mat, "Gromash", D.PASS); choose(mat, "Ilyana", D.PASS) end)
     C_Timer.After(20, function() self:FinishTest(roll); self:FinishTest(mat) end)
     Print(L["Jets de test lancés (20 s, 2 objets). Les boutons ne lancent rien de réel."])
+end
+
+-- faux jet sur un objet que ma classe ne peut pas porter : essai de l'avertissement (/digs test besoin)
+function D:StartNeedTest()
+    local _, class = UnitClass("player")
+    local plate = class ~= "WARRIOR" and class ~= "PALADIN"
+    local id = plate and 12640 or 11287                 -- heaume de plaques, sinon une baguette
+    local link = select(2, GetItemInfo(id))
+    if not link then
+        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+        link = "|cffffffff|Hitem:" .. id .. "::::::::1:::::|h[" .. L["Objet d'essai"] .. "]|h|r"
+    end
+    self.needTests = (self.needTests or 0) + 1
+    local roll = NewTestRoll("need" .. self.needTests, link, L["Objet d'essai"])
+    self:InitRoll(roll)
+    self:AddRoll(roll)
+    C_Timer.After(20, function() self:FinishTest(roll) end)
+    Print(L["Faux jet sur un objet que votre classe ne peut pas utiliser : cliquez sur Besoin."])
 end
 
 function D:FinishTest(roll)

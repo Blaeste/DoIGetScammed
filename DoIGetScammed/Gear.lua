@@ -119,6 +119,49 @@ function G.CanUse(class, item)
     return nil
 end
 
+-- Lecture de l'infobulle, qui connaît les vraies règles du serveur (couleur rouge = je ne peux pas).
+-- Renvoie : ligne « Classes : ... » rouge ?, type d'objet (Plaques, Épée...) lisible et PAS rouge ?
+local LINE_SLOT = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.EquipSlot or 21
+
+local function IsRed(c)
+    if type(c) ~= "table" then return false end
+    local r, g, b = clean(c.r), clean(c.g), clean(c.b)
+    return r and g and b and r > 0.9 and g < 0.3 and b < 0.3 or false
+end
+
+local function ReadTooltip(roll)
+    local T = C_TooltipInfo
+    if not T then return false, false end
+    local ok, data
+    if not roll.test and T.GetLootRollItem then ok, data = pcall(T.GetLootRollItem, roll.id) end
+    if not (ok and type(data) == "table") and roll.link and T.GetHyperlink then
+        ok, data = pcall(T.GetHyperlink, roll.link)
+    end
+    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return false, false end
+    local classRed, typeOK = false, false
+    local CLASSES = ITEM_CLASSES_ALLOWED and ITEM_CLASSES_ALLOWED:match("^(.-)%%s")
+    for _, line in ipairs(data.lines) do
+        local left, right = clean(line.leftText), clean(line.rightText)
+        if CLASSES and CLASSES ~= "" and type(left) == "string" and left:sub(1, #CLASSES) == CLASSES then
+            classRed = classRed or IsRed(line.leftColor)
+        elseif clean(line.type) == LINE_SLOT and type(right) == "string" and right ~= "" then
+            typeOK = type(line.rightColor) == "table" and clean(line.rightColor.r) ~= nil and not IsRed(line.rightColor)
+        end
+    end
+    return classRed, typeOK
+end
+
+-- MA classe peut-elle utiliser l'objet de ce jet ? false seulement si c'est sûr ; nil = pas d'avis.
+-- Le reste du rouge (niveau trop bas, arme pas encore apprise...) est provisoire : on ne dit rien.
+function G.CanIUse(class, roll)
+    if not roll or not (roll.link or roll.itemID) then return nil end
+    local usable = G.CanUse(class, roll.link or roll.itemID)
+    local classRed, typeOK = ReadTooltip(roll)
+    if classRed then return false end
+    if usable == false and typeOK then return true end    -- le jeu l'accepte : il a raison contre notre table
+    return usable
+end
+
 ---------------------------------------------------------------------------
 -- Cache d'équipement
 ---------------------------------------------------------------------------

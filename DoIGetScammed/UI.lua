@@ -298,6 +298,10 @@ BuildFrame = function(self)
         b.check:SetSize(13, 13)
         b.check:SetPoint("BOTTOMRIGHT", 3, -3)
         b.choice = def.choice
+        if def.choice == D.NEED then              -- objet inutilisable par ma classe : cadre orange
+            b.warn = Kit.Border(b, C.warn, 1, "OVERLAY")
+            b.warn:Hide()
+        end
         b:SetScript("OnClick", function(s) D:Roll(UI.selected, s.choice) end)
         b:HookScript("OnEnter", function(s)
             ShowTip(s, function(t)
@@ -306,6 +310,9 @@ BuildFrame = function(self)
                 local reason = r and r.reasons[s.choice]
                 if r and not r.can[s.choice] and reason and _G["LOOT_ROLL_INELIGIBLE_REASON" .. reason] then
                     t:AddLine(_G["LOOT_ROLL_INELIGIBLE_REASON" .. reason], 1, 0.3, 0.3, true)
+                elseif s.warn and s:IsEnabled() and D:UselessNeed(r) then
+                    t:AddLine(L["Votre classe ne peut pas l'utiliser"], 1, 0.55, 0.1, true)
+                    t:AddLine(L["Cliquez deux fois sur Besoin pour confirmer."], 0.7, 0.7, 0.7, true)
                 end
             end)
         end)
@@ -668,15 +675,21 @@ function UI:UpdateHeader()
     local lvl = G.ItemLevel(r.link)
     if lvl then info[#info + 1] = string.format(L["niv. %d"], lvl) end
     if r.bop and ITEM_BIND_ON_PICKUP then info[#info + 1] = ITEM_BIND_ON_PICKUP end
-    self.itemInfo:SetText(table.concat(info, "  ·  "))
 
     local locked = r.done or r.myChoice ~= nil or r.confirming
+    local useless = not locked and D:UselessNeed(r)
+    local asking = useless and D:AskingNeed(r)
+    if useless then        -- l'emplacement et le niveau restent dans l'infobulle de l'objet
+        info = { "|cffff8040" .. (asking and L["Besoin quand même ?"] or L["Votre classe ne peut pas l'utiliser"]) .. "|r" }
+    end
+    self.itemInfo:SetText(table.concat(info, "  ·  "))
     for _, b in ipairs(self.buttons) do
         local ok = not locked and r.can[b.choice]
         b:SetEnabled(ok and true or false)
         b.icon:SetDesaturated(not ok and r.myChoice ~= b.choice)
         b:SetAlpha((ok or r.myChoice == b.choice) and 1 or 0.4)
         b.check:SetShown(r.myChoice == b.choice)
+        if b.warn then b.warn:SetShown(useless and true or false) end
     end
 
     local st
@@ -691,6 +704,8 @@ function UI:UpdateHeader()
         st = L["Terminé"]
     elseif r.confirming then
         st = "|cffff8040" .. L["Confirmez dans la fenêtre du jeu"] .. "|r"
+    elseif asking then
+        st = "|cffff8040" .. L["Recliquez pour confirmer"] .. "|r"
     elseif r.myChoice ~= nil then
         st = string.format(L["Votre choix : %s"], L[D.CHOICE_LABEL[r.myChoice]])
     else
