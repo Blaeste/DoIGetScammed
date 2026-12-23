@@ -42,7 +42,7 @@ end
 local ROLL_GAP = 1          -- plusieurs jets d'un coup (boss) : un seul son
 local ROLL_KITS = {
     dice = { "UI_BONUS_LOOT_ROLL_START", 31579 },
-    soft = { "UI_BNET_TOAST", 18019 },
+    soft = { "UI_DIG_SITE_COMPLETION_TOAST", 38326 },   -- archéologie : jamais joué par Forever (pas UI_BNET_TOAST = ami connecté)
     loud = { "READY_CHECK", 8960 },
 }
 A.ROLL_SOUNDS = { "dice", "soft", "loud" }
