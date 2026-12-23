@@ -341,6 +341,7 @@ function D:OnConfirmRoll(id, choice)
                 r, g, b = c.r, c.g, c.b
             end
             local text = string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, roll.name)
+            self.asking = roll
             StaticPopup_Show("DIGS_CONFIRM_ROLL", text, nil, { id = roll.id, choice = roll.confirming })
         end
     end)
@@ -348,6 +349,11 @@ end
 
 -- confirmation annulée (plus aucune fenêtre de confirmation) -> le choix n'a pas été fait
 function D:CheckConfirms()
+    -- jet terminé ou déjà confirmé ailleurs : notre question ne sert plus, on ne la laisse pas à l'écran
+    if self.asking and not self.asking.confirming then
+        self.asking = nil
+        StaticPopup_Hide("DIGS_CONFIRM_ROLL")
+    end
     for _, r in ipairs(self.rolls) do
         if r.confirming and GetTime() - (r.confirmAt or 0) > 0.8
             and not StaticPopup_Visible("CONFIRM_LOOT_ROLL") and not StaticPopup_Visible("DIGS_CONFIRM_ROLL") then
