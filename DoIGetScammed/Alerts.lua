@@ -40,21 +40,34 @@ end
 -- Son au début d'un jet : sons du jeu seulement, sur le même canal que l'alerte
 ---------------------------------------------------------------------------
 local ROLL_GAP = 1          -- plusieurs jets d'un coup (boss) : un seul son
+-- { nom dans SOUNDKIT (false = aucun), ID de repli }. Choisis parce que Forever ne les joue pas de lui-même
+-- (archéologie, armures d'azérite, fief), sauf la cloche des villes de la Horde et l'appel de raid.
+-- Pas de UI_BNET_TOAST (ami connecté), TELL_MESSAGE (chuchotement) ni MAP_PING (carte, déjà notre alerte).
 local ROLL_KITS = {
-    dice = { "UI_BONUS_LOOT_ROLL_START", 31579 },
-    soft = { "UI_DIG_SITE_COMPLETION_TOAST", 38326 },   -- archéologie : jamais joué par Forever (pas UI_BNET_TOAST = ami connecté)
-    loud = { "READY_CHECK", 8960 },
+    dice    = { "UI_BONUS_LOOT_ROLL_START", 31579 },
+    soft    = { "UI_DIG_SITE_COMPLETION_TOAST", 38326 },
+    clear   = { "UI_80_AZERITEARMOR_SELECTBUFF", 114993 },
+    chime   = { "UI_80_AZERITEARMOR_ROTATIONENDS", 114995 },
+    sparkle = { "UI_80_AZERITEARMOR_BUFFAVAILABLE", 116657 },
+    bell    = { false, 6675 },
+    deep    = { "UI_GARRISON_COMMAND_TABLE_FOLLOWER_LEVEL_UP", 46893 },
+    loud    = { "READY_CHECK", 8960 },
 }
-A.ROLL_SOUNDS = { "dice", "soft", "loud" }
-A.ROLL_SOUND_LABEL = { dice = "Dés", soft = "Doux", loud = "Fort" }
-local lastRollSound
+A.ROLL_SOUNDS = { "dice", "soft", "clear", "chime", "sparkle", "bell", "deep", "loud" }
+A.ROLL_SOUND_LABEL = { dice = "Dés", soft = "Doux", clear = "Clair", chime = "Carillon", sparkle = "Étincelle",
+    bell = "Cloche", deep = "Grave", loud = "Fort" }
+local lastRollSound, tryHandle
 
+-- force = essai depuis les options : pas de délai, et l'essai précédent est coupé
 function A:PlayRollSound(force)
     local now = GetTime()
     if not force and lastRollSound and now - lastRollSound < ROLL_GAP then return end
     lastRollSound = now
+    if force and tryHandle and StopSound then pcall(StopSound, tryHandle) end
     local kit = ROLL_KITS[D.db.settings.rollSoundKit] or ROLL_KITS.dice
-    pcall(PlaySound, SOUNDKIT and SOUNDKIT[kit[1]] or kit[2], Channel())
+    local id = kit[1] and SOUNDKIT and SOUNDKIT[kit[1]] or kit[2]
+    local ok, _, handle = pcall(PlaySound, id, Channel())
+    tryHandle = force and ok and D.clean(handle) or nil
 end
 
 function A:OnRollStart()
