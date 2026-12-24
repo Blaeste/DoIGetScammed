@@ -298,10 +298,6 @@ BuildFrame = function(self)
         b.check:SetSize(13, 13)
         b.check:SetPoint("BOTTOMRIGHT", 3, -3)
         b.choice = def.choice
-        if def.choice == D.NEED then              -- objet inutilisable par ma classe : cadre orange
-            b.warn = Kit.Border(b, C.warn, 1, "OVERLAY")
-            b.warn:Hide()
-        end
         b:SetScript("OnClick", function(s) D:Roll(UI.selected, s.choice) end)
         b:HookScript("OnEnter", function(s)
             ShowTip(s, function(t)
@@ -310,7 +306,7 @@ BuildFrame = function(self)
                 local reason = r and r.reasons[s.choice]
                 if r and not r.can[s.choice] and reason and _G["LOOT_ROLL_INELIGIBLE_REASON" .. reason] then
                     t:AddLine(_G["LOOT_ROLL_INELIGIBLE_REASON" .. reason], 1, 0.3, 0.3, true)
-                elseif s.warn and s:IsEnabled() and D:UselessNeed(r) then
+                elseif s.choice == D.NEED and s:IsEnabled() and D:UselessNeed(r) then
                     t:AddLine(L["Votre classe ne peut pas l'utiliser"], 1, 0.55, 0.1, true)
                     t:AddLine(L["Cliquez deux fois sur Besoin pour confirmer."], 0.7, 0.7, 0.7, true)
                 end
@@ -689,7 +685,6 @@ function UI:UpdateHeader()
         b.icon:SetDesaturated(not ok and r.myChoice ~= b.choice)
         b:SetAlpha((ok or r.myChoice == b.choice) and 1 or 0.4)
         b.check:SetShown(r.myChoice == b.choice)
-        if b.warn then b.warn:SetShown(useless and true or false) end
     end
 
     local st
